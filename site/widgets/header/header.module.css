@@ -95,11 +95,18 @@
     .inlineBrandText {
         display: flex;
         align-items: baseline;
-        gap: var(--site-space-3);
     }
 
-    .inlineBrandText .name { flex-shrink: 0; max-inline-size: 100%; }
-    .inlineBrandText:has(.description) .name { max-inline-size: 60%; }
+    .inlineBrandText .name {
+        flex-shrink: 0;
+        max-inline-size: 100%;
+    }
+
+    .inlineBrandText .name + .description {
+        /* Keep the spacing inside the description so it can shrink to zero. */
+        text-indent: var(--site-space-3);
+    }
+
     .header .cta { max-inline-size: 30%; }
     .header .mobilePhone { display: none; }
 }

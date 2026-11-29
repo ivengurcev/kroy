@@ -282,8 +282,8 @@ Richtext включён для `@kroy/text.props.text`, `@kroy/callout.props.tex
 `@kroy/hero.props.lead/description/features[].text`. Заголовки остаются обычными полями.
 
 У `@kroy/document` единственное поле `props.content` принимает Lexical JSON.
-Виджет `@kroy/document` отображает текст в области шириной до 70 символов по
-типографической метрике `ch`, использует общий `RichTextContent` и токены темы.
+Виджет `@kroy/document` использует общий `RichTextContent`, ширину контейнера
+сайта и боковые отступы страницы из токенов темы.
 Название страницы берётся из записи `pages` и отдельно блоком не выводится.
 
 Для загружаемых иконок используется `widget=image format=media maxWidth=512`
