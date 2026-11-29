@@ -82,7 +82,7 @@ admin/api/public/static/uploads. Это не полный список инфр�
 | `GET/POST /site/materials`, `GET/PATCH/DELETE /site/materials/:id` | Материалы; список допускает `sectionId` |
 | `GET /site/preview` | Снимок страниц, шаблонов, глобального футера, источников и подготовленных тем; обычные страницы ссылаются на шаблоны по `templateIndex` |
 | `GET/POST /site/publish` | Статус / запуск публикации |
-| `POST /media` | Загрузка изображения |
+| `POST /media` | Загрузка изображения или документа (PDF, DOC, DOCX до 10 МБ) |
 
 `PUT /pages/:pageId` принимает `templateSelection: { mode, id }` и/или
 `templateChanges: { id, expectedVersion, propsByIndex, viewByIndex }`.
@@ -93,6 +93,10 @@ admin/api/public/static/uploads. Это не полный список инфр�
 При `footerChanges: { props, expectedVersion }` и успешной записи ответ
 содержит `footer: { props, version }`. При конфликте любой версии возвращается
 `409` и транзакция целиком откатывается. См. [FOOTER.md](FOOTER.md).
+
+Для загрузки документа `POST /media` принимает multipart-поле `file` и заголовок
+`X-Media-Kind: document`. Ответ содержит `{ id, url, mimeType, name }`, где `name` —
+исходное имя файла. Без заголовка сохраняется режим загрузки изображений.
 
 Правовая страница создаётся запросом `POST /pages` с
 `{ title, path, isLegalDocument: true, content }`. `content` запроса — Lexical
@@ -127,7 +131,7 @@ JSON, сервер сохраняет его в единственном бло�
 
 | Метод и полный URL | Назначение |
 |---|---|
-| `GET /api/media/:mediaId` | Изображение, принадлежащее текущему сайту |
+| `GET /api/media/:mediaId` | Медиа текущего сайта; документы скачиваются как `attachment` с исходным именем |
 | `POST /api/reviews` | Отправка отзыва в pending; JSON или multipart с фото |
 | `GET /api/payments/status` | Готовность оплаты без раскрытия настроек |
 | `POST /api/payments/start` | Старт оплаты по productId |

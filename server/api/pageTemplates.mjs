@@ -3,6 +3,7 @@ import widgetCatalog from '../../dist/kroy/widgets.json' with { type: 'json' };
 import { pool } from '../../db/client.mjs';
 import { listPageTemplates, templateColumns } from '../../db/pageTemplates.mjs';
 import { isPlainObject } from '../../shared/pageContent.mjs';
+import { isDocumentMediaId } from '../../shared/documentMedia.mjs';
 import { resolvePageTemplate, validateDocumentContent, validateTemplateContent } from '../../shared/pageTemplates.mjs';
 import { isLegalPagePath } from '../../shared/legalDocuments.mjs';
 import { repairDocumentBlocks } from '../../shared/lexicalEditor.mjs';
@@ -83,6 +84,7 @@ async function checkLinks(client, siteId, ids, existingIds) {
 
 async function validateBlockReferences(client, siteId, content, page = {}) {
     const sections = new Set();
+    const documents = new Set();
     for (const { part, props } of content) {
         if (part === '@kroy/material-list') {
             if (!props.sectionId && page.page_type === 'list' && page.data_source === 'materials') continue;
@@ -93,12 +95,24 @@ async function validateBlockReferences(client, siteId, content, page = {}) {
             const { title = '' } = props;
             if (typeof title !== 'string' || title.length > 200) reject(400, 'Проверьте название шапки');
         }
+        if (part === '@kroy/file-download' && props.file != null && props.file !== '') {
+            const { id, name } = props.file;
+            if (!isPlainObject(props.file) || !isDocumentMediaId(id)
+                || typeof name !== 'string' || !name || Buffer.byteLength(name) > 255) reject(400, 'Выберите файл этого сайта');
+            documents.add(id.toLowerCase());
+        }
     }
     if (sections.size) {
         const { rowCount } = await client.query(
             'SELECT id FROM material_sections WHERE site_id = $1 AND id = ANY($2::uuid[]) FOR KEY SHARE', [siteId, [...sections]],
         );
         if (rowCount !== sections.size) reject(400, 'Раздел материалов отсутствует или недоступен на этом сайте');
+    }
+    if (documents.size) {
+        const { rowCount } = await client.query(
+            'SELECT id FROM document_media WHERE site_id = $1 AND id = ANY($2::uuid[])', [siteId, [...documents]],
+        );
+        if (rowCount !== documents.size) reject(400, 'Выберите файл этого сайта');
     }
 }
 

@@ -1,0 +1,18 @@
+.inner {
+    inline-size: min(var(--site-container-max), calc(100% - var(--site-page-gutter) * 2));
+    margin-inline: auto;
+}
+
+.link {
+    color: var(--site-color-accent);
+    overflow-wrap: anywhere;
+}
+
+.link:hover {
+    color: var(--site-color-accent-hover);
+}
+
+.link:focus-visible {
+    outline: var(--site-line-width-2) solid var(--site-color-accent);
+    outline-offset: var(--site-space-1);
+}

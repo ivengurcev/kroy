@@ -29,6 +29,24 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
+-- Name: document_media; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.document_media (
+    id uuid NOT NULL,
+    site_id uuid NOT NULL,
+    filename text NOT NULL,
+    original_name text NOT NULL,
+    mime_type text NOT NULL,
+    size bigint NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT document_media_mime_type_check CHECK ((mime_type = ANY (ARRAY['application/pdf'::text, 'application/msword'::text, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'::text]))),
+    CONSTRAINT document_media_original_name_check CHECK (((octet_length(original_name) >= 1) AND (octet_length(original_name) <= 255))),
+    CONSTRAINT document_media_size_check CHECK (((size > 0) AND (size <= 10485760)))
+);
+
+
+--
 -- Name: domains; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -378,6 +396,22 @@ CREATE TABLE public.users (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT users_status_check CHECK ((status = ANY (ARRAY['active'::text, 'blocked'::text])))
 );
+
+
+--
+-- Name: document_media document_media_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.document_media
+    ADD CONSTRAINT document_media_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: document_media document_media_site_id_filename_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.document_media
+    ADD CONSTRAINT document_media_site_id_filename_key UNIQUE (site_id, filename);
 
 
 --
@@ -758,6 +792,14 @@ CREATE UNIQUE INDEX users_email_lower_idx ON public.users USING btree (lower(ema
 
 
 --
+-- Name: document_media document_media_site_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.document_media
+    ADD CONSTRAINT document_media_site_id_fkey FOREIGN KEY (site_id) REFERENCES public.sites(id);
+
+
+--
 -- Name: domains domains_site_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1020,4 +1062,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('202611240001'),
     ('202611260001'),
     ('202611270001'),
-    ('202611270002');
+    ('202611270002'),
+    ('202611290001');

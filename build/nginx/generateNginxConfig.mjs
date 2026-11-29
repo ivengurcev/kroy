@@ -61,6 +61,7 @@ function buildServer(siteSlug, domains, routing, options) {
         `    # Kroy release: ${options.releaseId || 'staging'}`,
         '',
         '    location ~ ^/(admin|auth|api|public|static|uploads)(/|$) {',
+        '        client_max_body_size 11m;',
         `        proxy_pass http://${options.upstream};`,
         '        proxy_set_header Host $http_host;',
         '        proxy_set_header X-Real-IP $remote_addr;',

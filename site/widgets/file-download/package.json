@@ -1,0 +1,5 @@
+{
+    "private": true,
+    "name": "@kroy/file-download",
+    "main": "FileDownload.jsx"
+}

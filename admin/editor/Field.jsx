@@ -2,6 +2,7 @@ import { Input, Select, Textarea } from '../ui/NativeControls.jsx';
 
 import ListField from './ListField.jsx';
 import ImageField from './ImageField.jsx';
+import DocumentFileField from './DocumentFileField.jsx';
 import RelatedItemsField from './RelatedItemsField.jsx';
 import styles from './Field.module.css';
 import TokenControl from '../ui/TokenControls.jsx';
@@ -30,6 +31,7 @@ export default function Field({ name, schema, value, placeholder, onChange, cata
     if (schema.type === 'material-section') return <MaterialSectionField value={value} onChange={onChange} materialSections={materialSections} />;
     if (schema.type === 'catalog-category') return <CatalogCategoryField value={value} onChange={onChange} catalog={catalog} />;
     if (schema.type === 'review-list') return <RelatedItemsField label="Отзывы" items={reviews ?? []} value={value} onChange={onChange} getId={(review) => review.id} getLabel={(review) => review.authorName} />;
+    if (schema.type === 'document-file') return <DocumentFileField label={label} value={value} onChange={onChange} />;
 
     if (schema.type === 'list') {
         return (
