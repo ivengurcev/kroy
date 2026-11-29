@@ -12,8 +12,7 @@ export default function Header({ data }) {
 
 export function HeaderLayout({ data, twoLevel = false }) {
     const spacing = useWidgetSpacing();
-    const { title, logo, description, phone, phoneHref, hours, address, ctaLabel } = data;
-    const action = phoneHref && (ctaLabel || phone);
+    const { title, logo, description, phone, phoneHref, hours, address } = data;
     const phoneLine = phone && (phoneHref
         ? <a className={styles.ellipsis} href={phoneHref}>{phone}</a>
         : <span className={styles.ellipsis}>{phone}</span>);
@@ -38,9 +37,7 @@ export function HeaderLayout({ data, twoLevel = false }) {
                 {hours && <span className={styles.ellipsis}>{hours}</span>}
                 {address && <span className={`${styles.address} ${styles.ellipsis}`}>{address}</span>}
             </div>}
-            {action && <a className={`${styles.cta} ${!ctaLabel ? styles.mobilePhone : ''}`} href={phoneHref}>
-                <span className={styles.ellipsis}>{action}</span>
-            </a>}
+            {phoneHref && <div className={styles.mobileContact}>{phoneLine}</div>}
         </div>
     </header>;
 }

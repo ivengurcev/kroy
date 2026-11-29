@@ -10,7 +10,6 @@ import { normalizeImageSource } from '../../../shared/imageSource.mjs';
  * @param {string} [props.logo] - Логотип
  * @kroy logo widget=image format=media maxWidth=512
  * @param {string} [props.description] - Краткое описание
- * @param {string} [props.ctaLabel] - Текст кнопки связи
  */
 export default function prepareHeader({ props, context, contacts = {} }) {
     const text = (value) => typeof value === 'string' ? value.trim() : '';
@@ -19,7 +18,6 @@ export default function prepareHeader({ props, context, contacts = {} }) {
         title: text(props.title) || context.siteName,
         logo: normalizeImageSource(props.logo),
         description: text(props.description),
-        ctaLabel: text(props.ctaLabel),
         address: text(address),
         hours: text(hours),
         phone: text(phone),
