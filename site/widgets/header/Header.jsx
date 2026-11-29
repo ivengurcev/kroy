@@ -12,16 +12,16 @@ export default function Header({ data }) {
 
 export function HeaderLayout({ data, twoLevel = false }) {
     const spacing = useWidgetSpacing();
-    const { title, logo, description, phone, phoneHref, hours, address, locationHref, ctaLabel, ctaHref, navigation } = data;
-    const phoneLine = phone && (phoneHref ? <a className={styles.phone} href={phoneHref}>{phone}</a> : <span>{phone}</span>);
+    const { title, logo, description, phone, phoneHref, hours, address, ctaLabel } = data;
+    const action = phoneHref && (ctaLabel || phone);
+    const phoneLine = phone && (phoneHref
+        ? <a className={styles.ellipsis} href={phoneHref}>{phone}</a>
+        : <span className={styles.ellipsis}>{phone}</span>);
     return <header className={styles.header} style={spacing}>
-        {twoLevel && (address || locationHref || hours || phone) && <div className={styles.top}>
+        {twoLevel && (address || hours || phone) && <div className={styles.top}>
             <div className={`${styles.inner} ${styles.topRow}`}>
-                {(address || locationHref) && <div className={styles.location}>
-                    {address && <span>{address}</span>}
-                    {locationHref && <a href={locationHref}>На карте</a>}
-                </div>}
-                {hours && <span>{hours}</span>}
+                {address && <span className={styles.ellipsis}>{address}</span>}
+                {hours && <span className={styles.ellipsis}>{hours}</span>}
                 {phoneLine}
             </div>
         </div>}
@@ -29,18 +29,18 @@ export function HeaderLayout({ data, twoLevel = false }) {
             {(title || logo) && <a className={styles.brand} href="/" aria-label={title ? undefined : 'Главная'}>
                 <Image src={logo} className={styles.logo} />
                 {(title || description) && <span className={`${styles.brandText} ${twoLevel ? styles.inlineBrandText : ''}`}>
-                    {title && <span className={styles.name}>{title}</span>}
-                    {description && <span className={styles.description}>{description}</span>}
+                    {title && <span className={`${styles.name} ${styles.ellipsis}`}>{title}</span>}
+                    {description && <span className={`${styles.description} ${styles.ellipsis}`}>{description}</span>}
                 </span>}
             </a>}
-            {!twoLevel && (phone || hours) && <div className={styles.contacts}>
+            {!twoLevel && (address || phone || hours) && <div className={styles.contacts}>
                 {phoneLine}
-                {hours && <span>{hours}</span>}
+                {hours && <span className={styles.ellipsis}>{hours}</span>}
+                {address && <span className={`${styles.address} ${styles.ellipsis}`}>{address}</span>}
             </div>}
-            {ctaLabel && ctaHref && <a className={styles.cta} href={ctaHref}>{ctaLabel}</a>}
+            {action && <a className={`${styles.cta} ${!ctaLabel ? styles.mobilePhone : ''}`} href={phoneHref}>
+                <span className={styles.ellipsis}>{action}</span>
+            </a>}
         </div>
-        {!!navigation.length && <nav className={`${styles.inner} ${styles.navigation}`} aria-label="Навигация сайта">
-            <ul>{navigation.map(({ href, label }, index) => <li key={`${href}-${index}`}><a href={href}>{label}</a></li>)}</ul>
-        </nav>}
     </header>;
 }

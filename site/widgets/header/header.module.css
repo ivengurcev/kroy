@@ -1,38 +1,28 @@
 .header {
     background: var(--site-color-bg);
     color: var(--site-color-text);
-    overflow-wrap: anywhere;
 }
 
 .inner {
-    width: min(var(--site-container-max), calc(100% - var(--site-page-gutter) * 2));
+    inline-size: min(var(--site-container-max), calc(100% - var(--site-page-gutter) * 2));
     margin-inline: auto;
 }
 
 .mainRow,
 .topRow {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--site-space-2) var(--site-space-6);
-    padding-block: var(--site-space-3);
+    gap: var(--site-space-2);
 }
 
-.top {
-    background: var(--site-color-surface);
-    border-block-end: var(--site-line-width) solid var(--site-color-border);
-    font-size: var(--site-font-size-small);
-}
-
-.topRow { padding-block: var(--site-space-1); }
+.mainRow { block-size: calc(var(--site-space-16) + var(--site-space-2)); }
 
 .brand {
     display: flex;
     align-items: center;
-    flex: 1 1 100%;
-    min-width: 0;
-    gap: var(--site-space-3);
+    flex: 1 1 0;
+    min-inline-size: 0;
+    gap: var(--site-space-2);
     text-decoration: none;
 }
 
@@ -43,40 +33,33 @@
     object-fit: contain;
 }
 
-.brandText,
-.contacts {
-    display: grid;
-    min-width: 0;
-}
-
+.brandText { display: grid; min-inline-size: 0; }
 .name { font-size: var(--site-font-size-lead); font-weight: 600; }
 .description, .contacts > span { color: var(--site-color-text-secondary); font-size: var(--site-font-size-small); }
 
-.location,
-.navigation ul {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 var(--site-space-4);
+.ellipsis {
+    display: block;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.navigation ul { margin: 0; padding: 0; list-style: none; }
+.top, .contacts, .description, .address { display: none; }
+
 .header a { color: inherit; }
-
-.phone,
-.location a,
-.navigation a,
-.cta {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--site-space-12);
-}
-
 .header .cta {
-    padding-inline: var(--site-space-3);
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+    max-inline-size: 48%;
+    block-size: var(--site-space-12);
+    margin-inline-start: auto;
+    padding-inline: var(--site-space-2);
     border: var(--site-line-width) solid currentColor;
     border-radius: var(--site-radius-base);
     color: var(--site-color-accent);
+    font-size: var(--site-font-size-small);
     font-weight: 600;
     text-decoration: none;
 }
@@ -84,16 +67,43 @@
 .header a:hover { color: var(--site-color-accent-hover); }
 .header a:focus-visible {
     outline: var(--site-line-width-2) solid var(--site-color-accent);
-    outline-offset: var(--site-line-width-2);
+    outline-offset: calc(-1 * var(--site-line-width-2));
+}
+
+@container (min-width: 480px) {
+    .description { display: block; }
+    .header .cta { max-inline-size: 40%; padding-inline: var(--site-space-3); }
 }
 
 @container (min-width: 768px) {
-    .brand { flex-basis: 40%; }
-    .contacts .phone, .topRow .phone, .location a { min-block-size: var(--site-space-8); }
+    .mainRow, .topRow { gap: var(--site-space-6); }
+    .top {
+        display: block;
+        background: var(--site-color-surface);
+        border-block-end: var(--site-line-width) solid var(--site-color-border);
+        font-size: var(--site-font-size-small);
+    }
+
+    .topRow { block-size: var(--site-space-8); justify-content: space-between; }
+    .contacts {
+        display: grid;
+        flex: 0 1 auto;
+        min-inline-size: 0;
+        max-inline-size: 28%;
+        line-height: 1.2;
+    }
     .inlineBrandText {
         display: flex;
-        flex-wrap: wrap;
         align-items: baseline;
-        gap: 0 var(--site-space-3);
+        gap: var(--site-space-3);
     }
+
+    .inlineBrandText .name { flex-shrink: 0; max-inline-size: 100%; }
+    .inlineBrandText:has(.description) .name { max-inline-size: 60%; }
+    .header .cta { max-inline-size: 30%; }
+    .header .mobilePhone { display: none; }
+}
+
+@container (min-width: 1024px) {
+    .address { display: block; }
 }

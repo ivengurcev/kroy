@@ -144,17 +144,3 @@ export function prepareSiteFooter(site, value, pages, year = new Date().getFullY
 export function footerBlock(props) {
     return { part: '@kroy/footer', props, view: { name: '@kroy/footer', props: {} } };
 }
-
-export function projectHeader(block, pages) {
-    if (block.part !== '@kroy/header') return block;
-    return {
-        ...block,
-        props: {
-            ...block.props,
-            navigation: (Array.isArray(block.props.navigation) ? block.props.navigation : []).flatMap((link) => {
-                const page = pages.find(({ id }) => id === link?.pageId?.toLowerCase?.());
-                return page ? [{ href: page.path, label: page.title }] : [];
-            }),
-        },
-    };
-}

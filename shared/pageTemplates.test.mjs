@@ -60,6 +60,6 @@ test('publication shares one layout across its public pages, including the expan
     const projected = projectPageLayouts(pages, null, [template, alternate], [link]);
     assert.deepEqual(projected.pages.map(({ templateIndex }) => templateIndex), [0, 0, undefined]);
     assert.equal(projected.templates.length, 1);
-    assert.deepEqual(projected.templates[0].before[0].props.navigation, [{ href: link.path, label: link.title }]);
+    assert.deepEqual(projected.templates[0].before[0].props, {});
     assert.doesNotMatch(JSON.stringify(projected), /destination|templateMode|templateId/);
 });

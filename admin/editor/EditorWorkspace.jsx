@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Page from '../../site/runtime/Page.jsx';
 import { SiteTheme } from '../../site/runtime/SiteRoot.jsx';
-import { availableFooterPages } from '../../shared/footerSettings.mjs';
 import { projectPageBlock } from '../../shared/pageTemplates.mjs';
 import { MENU_PART, menuPages, pageMenuContext, PAGE_MENU_ANCHOR_PREFIX, supportsPageMenuAnchor } from '../../shared/pageMenu.mjs';
 import PartEditor from './PartEditor.jsx';
@@ -200,7 +199,6 @@ export default function EditorWorkspace({
         );
     }
 
-    const eligible = availableFooterPages(linkPages);
     const pagesById = new Map(menuPages(linkPages).map((candidate) => [candidate.id, candidate]));
     const { anchors, targets } = pageMenuContext(
         [...sharedBefore, ...content, ...sharedAfter],
@@ -231,7 +229,7 @@ export default function EditorWorkspace({
         const notice = isFooter ? 'Общий элемент сайта. Изменения затронут все страницы сайта'
             : own ? undefined : `Общий элемент шаблона. Изменения затронут все страницы, использующие шаблон „${templateName}“`;
         const fields = metadata[item.part]?.fields ?? {};
-        const displayed = isFooter ? { ...item, props: footerPreview } : projectPageBlock(item, eligible, pagesById);
+        const displayed = isFooter ? { ...item, props: footerPreview } : projectPageBlock(item, pagesById);
         const canEdit = metadata[item.part] && (own || isFooter || supportsPageMenuAnchor(metadata[item.part]) || Object.keys(fields).length);
         const isEditing = item.id === editingPartId;
         const isMenu = item.part === MENU_PART;

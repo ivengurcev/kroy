@@ -81,11 +81,8 @@ async function checkLinks(client, siteId, ids, existingIds) {
     if (availableFooterPages(rows, siteId).length !== newIds.length) reject(400, 'Выберите доступные страницы текущего сайта');
 }
 
-async function validateBlockReferences(client, siteId, content, previous, page = {}) {
+async function validateBlockReferences(client, siteId, content, page = {}) {
     const sections = new Set();
-    const newLinks = [];
-    const oldLinks = previous.filter(({ part }) => part === '@kroy/header')
-        .flatMap(({ props }) => Array.isArray(props.navigation) ? props.navigation.map((link) => link?.pageId) : []);
     for (const { part, props } of content) {
         if (part === '@kroy/material-list') {
             if (!props.sectionId && page.page_type === 'list' && page.data_source === 'materials') continue;
@@ -93,15 +90,10 @@ async function validateBlockReferences(client, siteId, content, previous, page =
             sections.add(props.sectionId.toLowerCase());
         }
         if (part === '@kroy/header') {
-            const { title = '', navigation = [] } = props;
-            if (typeof title !== 'string' || title.length > 200 || !Array.isArray(navigation) || navigation.length > 50
-                || navigation.some((link) => !fields(link, ['pageId']) || !isUuid(link.pageId))) {
-                reject(400, 'Проверьте название и ссылки шапки');
-            }
-            newLinks.push(...navigation.map(({ pageId }) => pageId.toLowerCase()));
+            const { title = '' } = props;
+            if (typeof title !== 'string' || title.length > 200) reject(400, 'Проверьте название шапки');
         }
     }
-    await checkLinks(client, siteId, newLinks, oldLinks);
     if (sections.size) {
         const { rowCount } = await client.query(
             'SELECT id FROM material_sections WHERE site_id = $1 AND id = ANY($2::uuid[]) FOR KEY SHARE', [siteId, [...sections]],
@@ -141,7 +133,7 @@ async function updateTemplate(client, siteId, template, { name, content, slotInd
     content = repairDocumentBlocks(content);
     const details = validateTemplateContent({ content, slotIndex }, partCatalog, widgetCatalog);
     if (details.length) reject(400, 'Проверьте содержимое шаблона', { details });
-    await validateBlockReferences(client, siteId, content, template.content);
+    await validateBlockReferences(client, siteId, content);
     const { rows: [updated] } = await client.query(
         `UPDATE page_templates SET name = $3, content = $4::jsonb, slot_index = $5, version = version + 1
          WHERE site_id = $1 AND id = $2 RETURNING ${templateColumns}`,
@@ -306,7 +298,7 @@ export function putPageLayout(c, pageId, body) {
             const content = repairDocumentBlocks(hasContent ? body.content : page.content);
             const details = validateDocumentContent(content, partCatalog, widgetCatalog, { isLegalDocument: nextLegal });
             if (details.length) reject(400, 'Проверьте содержимое страницы', { details });
-            await validateBlockReferences(client, site.id, content, page.content, page);
+            await validateBlockReferences(client, site.id, content, page);
             await client.query('UPDATE pages SET content = $3::jsonb, is_legal_document = $4 WHERE site_id = $1 AND id = $2',
                 [site.id, pageId, JSON.stringify(content), nextLegal]);
             page.content = content;

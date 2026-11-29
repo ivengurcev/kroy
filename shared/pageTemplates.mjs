@@ -1,5 +1,4 @@
 import { isPlainObject, validateContent } from './pageContent.mjs';
-import { availableFooterPages, projectHeader } from './footerSettings.mjs';
 import { LEGAL_CONTENT_ERROR, LEGAL_DOCUMENT_PART, isDocumentText } from './legalDocuments.mjs';
 import { isPageMenuAnchor, MENU_PART, menuPages, PAGE_MENU_ANCHOR, projectMenu, validMenuItems } from './pageMenu.mjs';
 
@@ -34,18 +33,15 @@ export function splitTemplateContent({ content, slotIndex }) {
     return { before: content.slice(0, slotIndex), after: content.slice(slotIndex) };
 }
 
-export function projectPageBlock(block, headerPages, menuPagesById) {
-    const projected = projectHeader(block, headerPages);
-    const anchor = block.props?.[PAGE_MENU_ANCHOR];
-    return projectMenu(projected !== block && anchor
-        ? { ...projected, props: { ...projected.props, [PAGE_MENU_ANCHOR]: anchor } }
-        : projected, menuPagesById);
+export function projectPageBlock(block, menuPagesById) {
+    if (block.part !== '@kroy/header') return projectMenu(block, menuPagesById);
+    const { navigation, ctaHref, ...props } = block.props;
+    return { ...block, props };
 }
 
 export function projectPageLayouts(pages, defaultId, templates, linkPages) {
-    const eligible = availableFooterPages(linkPages);
     const pagesById = new Map(menuPages(linkPages).map((page) => [page.id, page]));
-    const project = (content) => content.map((block) => projectPageBlock(block, eligible, pagesById));
+    const project = (content) => content.map((block) => projectPageBlock(block, pagesById));
     const layouts = [];
     const indexes = new Map();
     const rendered = pages.map(({ templateMode, templateId, ...page }) => {

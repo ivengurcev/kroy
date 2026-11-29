@@ -52,5 +52,5 @@ test('saved-page preview has published summary sources scoped to material-list p
     assert.deepEqual(snapshot.footer.navigation, []);
     assert.equal(snapshot.pages['/news'].templateIndex, 0);
     assert.equal(snapshot.pages['/'].templateIndex, undefined);
-    assert.deepEqual(snapshot.templates[0].before[0].props.navigation, [{ href: '/news', label: 'News' }]);
+    assert.deepEqual(snapshot.templates[0].before[0].props, {});
 });

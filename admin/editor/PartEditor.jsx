@@ -4,7 +4,7 @@ import Tabs from '../ui/Tabs.jsx';
 import { spacingFields } from '../../shared/widgetDisplay.js';
 import Field from './Field.jsx';
 import styles from './PartEditor.module.css';
-import FooterSettings, { PageNavigationField } from '../components/FooterSettings.jsx';
+import FooterSettings from '../components/FooterSettings.jsx';
 import { LEGAL_DOCUMENT_PART } from '../../shared/legalDocuments.mjs';
 import Switch from '../ui/Switch.jsx';
 import MenuItemsField from './MenuItemsField.jsx';
@@ -76,9 +76,6 @@ export default function PartEditor({
                 {part === '@kroy/footer' ? <FooterSettings pages={pages} value={props} onChange={onPropsChange} legalDocumentActions={legalDocumentActions} /> : Object.entries(fields).map(([name, schema]) => (
                     part === MENU_PART && name === 'items'
                         ? <MenuItemsField key={name} pages={pages} value={props[name]} onChange={(value) => onPropChange(name, value)} />
-                        :
-                    part === '@kroy/header' && name === 'navigation'
-                        ? <PageNavigationField key={name} pages={pages} value={props[name]} onChange={(value) => onPropChange(name, value)} />
                         :
                     <Field
                         key={name}
