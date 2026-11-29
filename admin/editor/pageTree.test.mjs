@@ -3,11 +3,12 @@ import test from 'node:test';
 import { buildPageTree, visiblePageRows, pageRedirects } from './pageTree.mjs';
 
 const page = (path, extra = {}) => ({ id: path, title: path, path, ...extra });
-test('URL segments define depth-first order; home is first, templates stay under lists', () => {
+test('home is the root; URL segments define depth-first order beneath it', () => {
     const tree = buildPageTree(['/services/extra', '/articles/:slug', '/contacts', '/', '/articles', '/services', '/about'].map((path) => page(path)));
     assert.deepEqual(visiblePageRows(tree).map(({ path, depth }) => [path, depth]), [
-        ['/', 0], ['/about', 0], ['/articles', 0], ['/articles/:slug', 1], ['/contacts', 0], ['/services', 0], ['/services/extra', 1],
+        ['/', 0], ['/about', 1], ['/articles', 1], ['/articles/:slug', 2], ['/contacts', 1], ['/services', 1], ['/services/extra', 2],
     ]);
+    assert.deepEqual(visiblePageRows(tree, new Set(['/'])).map(({ path }) => path), ['/']);
 });
 test('missing parents are URL groups, not fictional pages', () => {
     const pages = [page('/services/extra/a')];

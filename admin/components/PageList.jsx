@@ -29,6 +29,7 @@ export default function PageList({ pages, showDeleted = false, busyPageId = null
             </TreeItem>;
             return node.pages.map((page, index) => {
                 const deleted = Boolean(page.deleted_at);
+                const isHome = page.path === '/';
                 const redirects = pageRedirects(page);
                 const hasChildren = node.children.length > 0 && index === 0;
                 const redirectsOpen = expandedRedirects.has(page.id);
@@ -38,8 +39,13 @@ export default function PageList({ pages, showDeleted = false, busyPageId = null
                     description={legalLabel || undefined}
                     descriptionId={legalLabel ? `legal-document-${page.id}` : undefined}
                     title={[page.title, page.path, legalLabel].filter(Boolean).join(' · ')} count={hasChildren ? node.children.length : undefined}
-                    label={<span className={styles.label}><span className={styles.name}>{page.title}</span><small className={styles.path}>{page.path}</small>{deleted && <small className={styles.badge}>Удалена</small>}</span>}
-                    href={deleted ? undefined : page.path === '/' ? '/admin' : `/admin/pages/${page.id}`}
+                    label={<span className={styles.label}>
+                        <span className={styles.name}>{page.title}</span>
+                        <small className={styles.path}>{page.path}</small>
+                        {isHome && <small className={styles.badge}>Главная</small>}
+                        {deleted && <small className={styles.badge}>Удалена</small>}
+                    </span>}
+                    href={deleted ? undefined : isHome ? '/admin' : `/admin/pages/${page.id}`}
                     toggleLabel={`Дочерние страницы ${page.title}`}
                     onToggle={hasChildren ? () => toggle(setCollapsed, node.path) : undefined}
                     actions={<>
@@ -49,7 +55,7 @@ export default function PageList({ pages, showDeleted = false, busyPageId = null
                         {deleted ? <Button variant="listIcon" aria-label={`Восстановить страницу «${page.title}»`} title="Восстановить" disabled={busyPageId !== null} onClick={() => onRestore(page.id)}><Icon name="restore" size={16} /></Button> : <>
                             {page.type === 'list' && <Button variant="listIcon" title={page.detailTemplateId ? 'Открыть детальный шаблон' : 'Создать детальный шаблон'} aria-label={`Детальный шаблон «${page.title}»`} disabled={busyPageId !== null} onClick={() => onCreateDetailTemplate(page)}><Icon name="pages" size={16} /></Button>}
                             <a href={`/admin/pages/${page.id}/settings`} aria-label={`Настройки страницы «${page.title}»`} title="Настройки страницы"><Icon name="edit" size={16} /></a>
-                            {page.path !== '/' && <Button variant="listIcon" title="Удалить" aria-label={`Удалить страницу «${page.title}»`} disabled={busyPageId !== null} onClick={() => onDelete(page)}><Icon name="delete" size={16} /></Button>}
+                            {!isHome && <Button variant="listIcon" title="Удалить" aria-label={`Удалить страницу «${page.title}»`} disabled={busyPageId !== null} onClick={() => onDelete(page)}><Icon name="delete" size={16} /></Button>}
                         </>}
                     </>}>
                     {(redirectsOpen && redirects.length > 0 || hasChildren && expanded) && <TreeChildren><Tree>

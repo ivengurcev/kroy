@@ -1,9 +1,13 @@
 export function buildPageTree(pages, showDeleted = false) {
-    const root = { path: '', children: new Map(), pages: [] };
+    const root = { path: '', segment: '', children: new Map(), pages: [] };
     for (const page of pages) {
         if (page.deleted_at && !showDeleted) continue;
+        if (page.path === '/') {
+            root.pages.push(page);
+            continue;
+        }
         let node = root;
-        const segments = page.path === '/' ? [''] : page.path.slice(1).split('/');
+        const segments = page.path.slice(1).split('/');
         for (const segment of segments) {
             const path = `${node.path}/${segment}`;
             if (!node.children.has(segment)) node.children.set(segment, { path, segment, pages: [], children: new Map() });
@@ -18,7 +22,8 @@ export function buildPageTree(pages, showDeleted = false) {
             children: [...node.children.values()].sort((a, b) => a.segment < b.segment ? -1 : a.segment > b.segment ? 1 : 0).map(sorted),
         };
     }
-    return sorted(root).children;
+    const tree = sorted(root);
+    return tree.pages.length ? [{ ...tree, path: '/' }] : tree.children;
 }
 
 export function visiblePageRows(nodes, collapsed = new Set(), depth = 0) {
