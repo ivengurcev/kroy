@@ -181,8 +181,9 @@ CSS Module. Минимальный вызов:
 не на точку входа сеточного виджета. Мозаика и старый слайдер не затрагиваются.
 
 Материалы получаются из [`prepareMaterialList`](../site/parts/material-list/prepareMaterialList.mjs):
-готовый массив `{ slug, title, summary, coverUrl, href }`, только опубликованные
-записи нужного раздела, включая выбор `materialSectionId` в детальном шаблоне.
+объект `{ title, items }` с заголовком секции и опубликованными карточками
+`{ slug, title, summary, coverUrl, href }` нужного раздела, включая выбор
+`materialSectionId` в детальном шаблоне.
 Отзывы — из [`prepareReviews`](../site/parts/reviews/prepareReviews.mjs):
 готовый объект с `title`, отобранным `reviews` и флагами. Сохраняется порядок
 из запчасти. Ключ — `review.id`; если в сохранённой ручной подборке ID повторяется,

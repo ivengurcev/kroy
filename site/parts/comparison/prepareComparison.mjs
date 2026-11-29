@@ -2,6 +2,7 @@ import { normalizeRichText } from '../../../shared/richText.mjs';
 
 /**
  * @kroy-title Сравнение категорий
+ * @kroy-anchor
  * @kroy-category Контент
  * @kroy-contract comparison
  * @kroy-default-widget @kroy/comparison-rows

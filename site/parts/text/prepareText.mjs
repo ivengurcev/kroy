@@ -2,6 +2,7 @@ import { normalizeRichText } from '../../../shared/richText.mjs';
 
 /**
  * @kroy-title Текст
+ * @kroy-anchor
  * @kroy-contract text
  * @kroy-default-widget @kroy/text
  * @kroy-category Основное

@@ -1,5 +1,6 @@
 /**
  * @kroy-title Контакты
+ * @kroy-anchor
  * @kroy-contract contacts
  * @kroy-default-widget @kroy/contacts
  * @kroy-category Основное

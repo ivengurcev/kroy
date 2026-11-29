@@ -14,6 +14,8 @@ test('reads a default widget identifier separately from contract and fields', ()
     assert.equal(metadata.defaultWidget, '@kroy/material-content');
     assert.equal(metadata.contract, 'article');
     assert.deepEqual(metadata.fields, {});
+    assert.equal(metadata.anchor, false);
+    assert.equal(parsePartDoc(source('@kroy-anchor')).anchor, true);
 });
 
 test('rejects empty default widget annotations', () => {

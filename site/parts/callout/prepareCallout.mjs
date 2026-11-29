@@ -3,6 +3,7 @@ import { normalizeRichText } from '../../../shared/richText.mjs';
 
 /**
  * @kroy-title Акцентный блок
+ * @kroy-anchor
  * @kroy-category Контент
  * @kroy-contract callout
  * @kroy-default-widget @kroy/callout

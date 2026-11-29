@@ -8,8 +8,6 @@ import '../../site/styles/site.css';
 import styles from './PreviewPage.module.css';
 import { isDetailTemplatePath } from './previewPaths.mjs';
 
-const partTitles = Object.fromEntries(Object.entries(partMetadata).map(([name, { title }]) => [name, title]));
-
 function normalizePreviewPath(value) {
     if (typeof value !== 'string' || !value.startsWith('/') || value.includes('?') || value.includes('#')) {
         return '/__kroy-preview-not-found__';
@@ -71,7 +69,7 @@ export default function PreviewPage() {
             pages={snapshot.pages}
             path={path}
             parts={parts}
-            partTitles={partTitles}
+            partMetadata={partMetadata}
             widgets={widgets}
             theme={snapshot.theme}
             contacts={snapshot.contacts}

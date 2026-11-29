@@ -65,7 +65,7 @@ export function changePartView(item, name, metadata, widgetMetadata) {
 }
 
 export function changePageMenuAnchor(setting, enabled) {
-    if (isPageMenuAnchor(setting)) return { id: setting.id, enabled };
+    if (isPageMenuAnchor(setting)) return { ...setting, enabled };
     // getRandomValues is also available when editing on an HTTP development host.
     const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
     bytes[6] = (bytes[6] & 0x0f) | 0x40;

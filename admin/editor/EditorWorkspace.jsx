@@ -205,7 +205,7 @@ export default function EditorWorkspace({
     const { anchors, targets } = pageMenuContext(
         [...sharedBefore, ...content, ...sharedAfter],
         parts,
-        (part) => metadata[part]?.title,
+        metadata,
     );
     const context = {
         siteName,
@@ -232,7 +232,7 @@ export default function EditorWorkspace({
             : own ? undefined : `Общий элемент шаблона. Изменения затронут все страницы, использующие шаблон „${templateName}“`;
         const fields = metadata[item.part]?.fields ?? {};
         const displayed = isFooter ? { ...item, props: footerPreview } : projectPageBlock(item, eligible, pagesById);
-        const canEdit = metadata[item.part] && (own || isFooter || supportsPageMenuAnchor(item.part) || Object.keys(fields).length);
+        const canEdit = metadata[item.part] && (own || isFooter || supportsPageMenuAnchor(metadata[item.part]) || Object.keys(fields).length);
         const isEditing = item.id === editingPartId;
         const isMenu = item.part === MENU_PART;
         const anchor = targets.get(item);
@@ -245,6 +245,7 @@ export default function EditorWorkspace({
                         props={item.props}
                         fields={fields}
                         part={item.part}
+                        partMetadata={metadata[item.part]}
                         pages={linkPages}
                         propsOnly={!own}
                         onPropsChange={isFooter ? onFooterChange : undefined}

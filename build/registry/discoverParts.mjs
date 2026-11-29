@@ -75,6 +75,7 @@ async function discoverComponents(root, { optional = false } = {}) {
             category: metadata.category ?? 'Другое',
             contract: metadata.contract,
             defaultWidget: metadata.defaultWidget,
+            anchor: metadata.anchor,
             fields: metadata.fields,
         });
     }
@@ -161,6 +162,7 @@ function registryFiles(components, exportName) {
             category: component.category,
             contract: component.contract,
             defaultWidget: component.defaultWidget,
+            ...(exportName === 'parts' ? { anchor: component.anchor } : {}),
             fields: component.fields,
         };
     }

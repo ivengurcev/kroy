@@ -40,7 +40,7 @@ export default async function generateSiteParts(pages, siteSlug, { layouts = [],
     )];
     const imports = [];
     const partEntries = [];
-    const partTitles = {};
+    const partMetadata = {};
     const widgetEntries = [];
 
     for (const [index, name] of names.entries()) {
@@ -62,7 +62,11 @@ export default async function generateSiteParts(pages, siteSlug, { layouts = [],
 
         imports.push(`import ${variable} from ${JSON.stringify(importPath)};`);
         partEntries.push(`    ${JSON.stringify(name)}: ${variable},`);
-        partTitles[name] = part.title;
+        partMetadata[name] = {
+            title: part.title,
+            anchor: part.anchor,
+            ...(part.fields.title?.default !== undefined ? { fields: { title: { default: part.fields.title.default } } } : {}),
+        };
     }
 
     for (const [index, name] of widgetNames.entries()) {
@@ -92,7 +96,7 @@ export default async function generateSiteParts(pages, siteSlug, { layouts = [],
         ...widgetEntries,
         '};',
         '',
-        `export const partTitles = ${JSON.stringify(partTitles)};`,
+        `export const partMetadata = ${JSON.stringify(partMetadata)};`,
         '',
     ].join('\n');
 

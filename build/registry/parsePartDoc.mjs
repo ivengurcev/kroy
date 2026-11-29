@@ -240,10 +240,10 @@ function applyKroy(field, settings) {
 export function parsePartDoc(source) {
     const jsdoc = extractJsdoc(source);
 
-    if (!jsdoc) return { fields: {} };
+    if (!jsdoc) return { anchor: false, fields: {} };
 
     const [block] = parse(jsdoc);
-    if (!block) return { fields: {} };
+    if (!block) return { anchor: false, fields: {} };
 
     const fields = {};
 
@@ -322,6 +322,7 @@ export function parsePartDoc(source) {
         category: metadataValue('kroy-category') || undefined,
         contract: contract || undefined,
         defaultWidget: defaultWidget || undefined,
+        anchor: block.tags.some((tag) => tag.tag === 'kroy-anchor'),
         fields,
     };
 }

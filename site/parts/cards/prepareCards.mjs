@@ -2,6 +2,7 @@ import { normalizeImageSource } from '../../../shared/imageSource.mjs';
 
 /**
  * @kroy-title Карточки
+ * @kroy-anchor
  * @kroy-category Контент
  * @kroy-contract cards
  * @kroy-default-widget @kroy/feature-cards

@@ -4,6 +4,7 @@ import { normalizeRichText } from '../../../shared/richText.mjs';
 
 /**
  * @kroy-title Первый экран
+ * @kroy-anchor
  * @kroy-contract hero
  * @kroy-default-widget @kroy/hero
  * @kroy-category Основное

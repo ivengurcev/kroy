@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import Section from '../../runtime/Section.jsx';
+import cardStyles from '../material-cards/materialCards.module.css';
 import styles from './materialMasonry.module.css';
 
 /**
@@ -10,11 +11,13 @@ import styles from './materialMasonry.module.css';
  * @param {number} [props.limit=6] - Количество материалов
  * @kroy limit widget=number min=1
  */
-export default function MaterialMasonry({ data = [], options = {} }) {
+export default function MaterialMasonry({ data, options = {} }) {
+    const { title, items: materials } = data;
+    const CardHeading = title ? 'h3' : 'h2';
     const gridRef = useRef(null);
     const numericLimit = Number(options.limit ?? 6);
     const limit = Number.isFinite(numericLimit) ? Math.max(0, Math.floor(numericLimit)) : 6;
-    const items = data.slice(0, limit);
+    const items = materials.slice(0, limit);
 
     useEffect(() => {
         const grid = gridRef.current;
@@ -41,10 +44,11 @@ export default function MaterialMasonry({ data = [], options = {} }) {
             delete grid.dataset.masonryReady;
             contents.forEach((content) => { content.parentElement.style.gridRowEnd = ''; });
         };
-    }, [data, limit]);
+    }, [materials, limit]);
 
     return <Section className={styles.section}>
         <div className={styles.inner}>
+            {title && <h2 className={cardStyles.heading}>{title}</h2>}
             {items.length ? <div className={styles.grid} ref={gridRef}>
                 {items.map(({ slug, title, summary, coverUrl, href }) => {
                     const Link = href ? 'a' : 'div';
@@ -53,7 +57,7 @@ export default function MaterialMasonry({ data = [], options = {} }) {
                             <Link className={styles.card} href={href || undefined}>
                                 {coverUrl && <img className={styles.cover} src={coverUrl} alt="" />}
                                 <div className={styles.body}>
-                                    <h2 className={styles.title}>{title}</h2>
+                                    <CardHeading className={styles.title}>{title}</CardHeading>
                                     {summary && <p className={styles.summary}>{summary}</p>}
                                 </div>
                             </Link>

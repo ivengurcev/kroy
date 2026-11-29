@@ -1,11 +1,12 @@
 /**
  * @kroy-title Отзывы
+ * @kroy-anchor
  * @kroy-category Контент
  * @kroy-contract reviews
  * @kroy-default-widget @kroy/reviews-slider
  *
  * @param {object} props
- * @param {string} props.title - Заголовок секции
+ * @param {string} [props.title=Отзывы] - Заголовок секции
  * @param {'auto'|'manual'} props.mode - Режим подбора
  * @kroy mode optionLabels=auto:Автоматически,manual:Вручную
  * @param {number} props.limit - Максимальное количество отзывов
@@ -21,7 +22,8 @@
  * @kroy showAllReviewsButton widget=checkbox
  */
 export default function prepareReviews({ props, reviews = [] }) {
-    const { title = 'Отзывы', mode = 'auto', limit = 0, reviewIds = [], showSubmitButton = false, showAllReviewsButton = false } = props;
+    const { mode = 'auto', limit = 0, reviewIds = [], showSubmitButton = false, showAllReviewsButton = false } = props;
+    const title = typeof props.title === 'string' ? props.title.trim() : 'Отзывы';
     const selected = mode === 'manual'
         ? reviewIds.map((id) => reviews.find((review) => review.id === id)).filter(Boolean)
         : reviews.slice(0, Number(limit) > 0 ? Number(limit) : undefined);

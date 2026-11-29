@@ -9,13 +9,22 @@ export const PAGE_MENU_ANCHOR_PREFIX = 'oysite-section-';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function supportsPageMenuAnchor(part) {
-    return Boolean(part) && part !== MENU_PART && part !== '@kroy/footer';
+export function supportsPageMenuAnchor(metadata) {
+    return metadata?.anchor === true;
+}
+
+const text = (value) => typeof value === 'string' ? value.trim() : '';
+
+export function pageMenuAnchorLabel(props, metadata) {
+    return text(props?.[PAGE_MENU_ANCHOR]?.label)
+        || text(typeof props?.title === 'string' ? props.title : metadata?.fields?.title?.default)
+        || metadata?.title;
 }
 
 export function isPageMenuAnchor(value) {
     return typeof value?.id === 'string' && uuid.test(value.id) && typeof value.enabled === 'boolean'
-        && Object.keys(value).length === 2;
+        && Object.keys(value).every((key) => ['id', 'enabled', 'label'].includes(key))
+        && (!Object.hasOwn(value, 'label') || typeof value.label === 'string');
 }
 
 export function menuPages(pages) {
@@ -34,7 +43,9 @@ export function validMenuItems(items) {
                 case 'anchors':
                     return Object.keys(item).length === 1;
                 case 'page':
-                    return Object.keys(item).length === 2 && typeof item.pageId === 'string' && uuid.test(item.pageId);
+                    return typeof item.pageId === 'string' && uuid.test(item.pageId)
+                        && Object.keys(item).every((key) => ['type', 'pageId', 'label'].includes(key))
+                        && (!Object.hasOwn(item, 'label') || typeof item.label === 'string');
                 case 'external':
                     return Object.keys(item).length === 3 && typeof item.label === 'string' && !!item.label.trim()
                         && !!menuExternalHref(item.url);
@@ -51,7 +62,7 @@ export function projectMenu(block, pagesById) {
         switch (item?.type) {
             case 'page': {
                 const page = typeof item.pageId === 'string' && pagesById.get(item.pageId.toLowerCase());
-                return page ? [{ type: 'page', href: page.path, label: page.title }] : [];
+                return page ? [{ type: 'page', href: page.path, label: text(item.label) || page.title }] : [];
             }
             case 'external': {
                 const href = menuExternalHref(item.url);
@@ -67,15 +78,16 @@ export function projectMenu(block, pagesById) {
     return { ...block, props: { ...block.props, resolvedItems } };
 }
 
-export function pageMenuContext(content, parts, titleForPart) {
+export function pageMenuContext(content, parts, metadata) {
     const anchors = [];
     const targets = new Map();
     const ids = new Set();
     for (const block of content) {
         const setting = block.props?.[PAGE_MENU_ANCHOR];
-        if (!supportsPageMenuAnchor(block.part) || !isPageMenuAnchor(setting) || !setting.enabled
+        const partMetadata = metadata[block.part];
+        if (!supportsPageMenuAnchor(partMetadata) || !isPageMenuAnchor(setting) || !setting.enabled
             || !Object.hasOwn(parts, block.part)) continue;
-        const label = titleForPart(block.part) || block.part.split('/').at(-1).replaceAll('-', ' ');
+        const label = pageMenuAnchorLabel(block.props, partMetadata);
         const id = `${PAGE_MENU_ANCHOR_PREFIX}${setting.id.toLowerCase()}`;
         if (ids.has(id)) continue;
         ids.add(id);

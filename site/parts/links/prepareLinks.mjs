@@ -2,6 +2,7 @@ import { socialType } from '../../../shared/socialLinks.mjs';
 
 /**
  * @kroy-title Ссылки
+ * @kroy-anchor
  * @kroy-contract links
  * @kroy-default-widget @kroy/links
  * @kroy-category Контакты

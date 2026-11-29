@@ -1,5 +1,6 @@
 /**
  * @kroy-title Товары категории
+ * @kroy-anchor
  * @kroy-contract products
  * @kroy-default-widget @kroy/category-products
  * @kroy-category Каталог

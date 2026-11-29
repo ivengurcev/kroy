@@ -1,7 +1,7 @@
 import { isPlainObject, validateContent } from './pageContent.mjs';
 import { availableFooterPages, projectHeader } from './footerSettings.mjs';
 import { LEGAL_CONTENT_ERROR, LEGAL_DOCUMENT_PART, isDocumentText } from './legalDocuments.mjs';
-import { isPageMenuAnchor, MENU_PART, menuPages, PAGE_MENU_ANCHOR, projectMenu, supportsPageMenuAnchor, validMenuItems } from './pageMenu.mjs';
+import { isPageMenuAnchor, MENU_PART, menuPages, PAGE_MENU_ANCHOR, projectMenu, validMenuItems } from './pageMenu.mjs';
 
 export const FOOTER_PART = '@kroy/footer';
 
@@ -79,8 +79,9 @@ export function validateDocumentContent(content, parts, widgets, options) {
             });
         }
         if (!isPlainObject(block?.props)) continue;
+        // A legacy block can retain valid anchor settings after losing anchor support.
         if (Object.hasOwn(block.props, PAGE_MENU_ANCHOR)
-            && (!supportsPageMenuAnchor(block.part) || !isPageMenuAnchor(block.props[PAGE_MENU_ANCHOR]))) {
+            && !isPageMenuAnchor(block.props[PAGE_MENU_ANCHOR])) {
             errors.push({ path: `content[${index}].props.${PAGE_MENU_ANCHOR}`, code: 'invalid_format', message: 'Некорректные настройки якоря меню страницы.' });
         }
         if (block.part === MENU_PART && !validMenuItems(block.props.items)) {

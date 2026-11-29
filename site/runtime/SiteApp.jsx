@@ -78,7 +78,7 @@ export default function SiteApp({
     path,
     initialPage,
     parts,
-    partTitles = {},
+    partMetadata = {},
     widgets,
     pathFromUrl = defaultPathFromUrl,
     urlForPath = defaultUrlForPath,
@@ -194,7 +194,7 @@ export default function SiteApp({
     const { anchors, targets } = pageMenuContext(
         [...(template?.before ?? []), ...(page?.content ?? []), ...(template?.after ?? [])],
         parts,
-        (part) => partTitles[part],
+        partMetadata,
     );
     const pageMenu = { anchors, path: currentPath, hash: menuHash, pageHref: urlForPath };
     const sources = { parts, widgets, contacts, catalog, reviews, materials: page?.materials,

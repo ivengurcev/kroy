@@ -427,7 +427,8 @@ test('SSR material cards show covers, summaries, section detail links, and match
     };
     const html = render(server, page);
     assert.match(html, /src="\/cover\.webp"/);
-    assert.match(html, /<h2[^>]*>List material<\/h2>/);
+    assert.match(html, /<h2[^>]*>Материалы<\/h2>/);
+    assert.match(html, /<h3[^>]*>List material<\/h3>/);
     assert.match(html, /Short description/);
     assert.match(html, /<a[^>]*href="\/news\/example"/);
     assert.equal(render(client, JSON.parse(serializePagePayload(page))), html);

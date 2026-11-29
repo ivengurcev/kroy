@@ -1,5 +1,6 @@
 .section { color: var(--site-color-text); background: var(--site-color-bg); }
 .inner { width: min(var(--site-container-max), calc(100% - var(--site-page-gutter) * 2)); margin-inline: auto; }
+.heading { margin: 0 0 var(--site-space-6); font: 400 var(--site-font-size-h2)/1.2 var(--site-font-heading); overflow-wrap: anywhere; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--site-space-6); }
 .card { container-type: inline-size; overflow: hidden; border: var(--site-line-width) solid var(--site-color-border); border-radius: var(--site-radius-lg); background: var(--site-color-surface); }
 .link { display: flex; flex-direction: column; height: 100%; color: inherit; text-decoration: none; }

@@ -1,5 +1,6 @@
 /**
  * @kroy-title Услуги
+ * @kroy-anchor
  * @kroy-contract services
  * @kroy-default-widget @kroy/services
  * @kroy-category Контент

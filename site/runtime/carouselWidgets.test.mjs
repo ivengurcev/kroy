@@ -81,6 +81,7 @@ test('new carousel widgets are discoverable alternatives with the existing contr
 test('material carousel keeps the prepared material set, links and empty state on the server', () => {
     const Carousel = server.widgets['@kroy/material-carousel'];
     const html = renderToString(createElement(Carousel, { data: materialData }));
+    assert.match(html, /<h2[^>]*>Материалы<\/h2>/);
     assert.match(html, /role="group" aria-label="Материалы" data-count="2"/);
     assert.match(html, /Первый материал/);
     assert.match(html, /Второй материал/);
@@ -97,7 +98,8 @@ test('material carousel keeps the prepared material set, links and empty state o
     assert.match(unlinked, /Первый материал/);
     assert.doesNotMatch(unlinked, /<a\b|>Читать</);
 
-    const empty = renderToString(createElement(Carousel, { data: [] }));
+    const empty = renderToString(createElement(Carousel, { data: { title: 'Статьи', items: [] } }));
+    assert.match(empty, /<h2[^>]*>Статьи<\/h2>/);
     assert.match(empty, /Опубликованных материалов пока нет\./);
     assert.match(empty, /role="status"/);
     assert.doesNotMatch(empty, /data-card-carousel-item/);

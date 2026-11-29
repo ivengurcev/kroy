@@ -25,6 +25,7 @@ export default function PartEditor({
     onViewChange,
     onViewPropChange,
     part,
+    partMetadata,
     pages = [],
     propsOnly = false,
     onPropsChange,
@@ -32,7 +33,8 @@ export default function PartEditor({
 }) {
     const compatibleWidgets = Object.entries(widgetMetadata)
         .filter(([, metadata]) => partContract && metadata.contract === partContract);
-    const canAnchor = supportsPageMenuAnchor(part);
+    const canAnchor = supportsPageMenuAnchor(partMetadata);
+    const anchor = props[PAGE_MENU_ANCHOR];
     const hasData = canAnchor || Object.keys(fields).length > 0;
     const [activeTab, setActiveTab] = useState(0);
     const widgetTab = !propsOnly && (!hasData || activeTab === 1);
@@ -62,8 +64,14 @@ export default function PartEditor({
             />}
 
             <div className={styles.section} hidden={widgetTab}>
-                {canAnchor && <Switch label="Показывать в меню страницы" checked={props[PAGE_MENU_ANCHOR]?.enabled === true}
-                    onChange={(event) => onPropChange(PAGE_MENU_ANCHOR, changePageMenuAnchor(props[PAGE_MENU_ANCHOR], event.target.checked))} />}
+                {canAnchor && <Switch label="Показывать в меню страницы" checked={anchor?.enabled === true}
+                    onChange={(event) => onPropChange(PAGE_MENU_ANCHOR, changePageMenuAnchor(anchor, event.target.checked))} />}
+                {canAnchor && anchor?.enabled === true && <Field
+                    name="pageMenuAnchorLabel"
+                    schema={{ type: 'input', label: 'Название пункта меню' }}
+                    value={anchor.label ?? ''}
+                    onChange={(label) => onPropChange(PAGE_MENU_ANCHOR, { ...anchor, label })}
+                />}
                 {part === '@kroy/footer' ? <FooterSettings pages={pages} value={props} onChange={onPropsChange} legalDocumentActions={legalDocumentActions} /> : Object.entries(fields).map(([name, schema]) => (
                     part === MENU_PART && name === 'items'
                         ? <MenuItemsField key={name} pages={pages} value={props[name]} onChange={(value) => onPropChange(name, value)} />

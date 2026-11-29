@@ -16,14 +16,15 @@ export default function MenuItemsField({ pages, value, onChange }) {
         createItem={() => ({ type: 'page' })}
         isFixedItem={(item) => item.type === 'anchors'}
         normalizeItem={(item) => {
-            if (item.type === 'page') return { type: 'page', pageId: item.pageId };
+            const label = item.label?.trim();
+            if (item.type === 'page') return { type: 'page', pageId: item.pageId, ...(label ? { label } : {}) };
             const url = menuExternalHref(item.url);
-            return { type: 'external', label: item.label?.trim() || new URL(url).hostname, url };
+            return { type: 'external', label: label || new URL(url).hostname, url };
         }}
         itemSummary={(item) => {
             if (item.type === 'anchors') return 'Меню страницы';
             if (item.type === 'external') return item.label;
-            return eligible.find(({ id }) => id === item.pageId)?.title ?? 'Недоступная страница';
+            return item.label?.trim() || (eligible.find(({ id }) => id === item.pageId)?.title ?? 'Недоступная страница');
         }}
         renderItem={(item, _index, change) => <>
             <Switch label="Внешняя ссылка" checked={item.type === 'external'}
@@ -40,6 +41,10 @@ export default function MenuItemsField({ pages, value, onChange }) {
                     {eligible.map(({ id, title, path }) => <option value={id} key={id}>{title} — {path}</option>)}
                 </Select>
             </FormField>}
+            <FormField label="Название пункта меню"
+                help={item.type === 'external' ? 'По умолчанию — домен ссылки.' : 'По умолчанию — название страницы.'}>
+                <Input name="label" value={item.label ?? ''} onChange={(event) => change({ label: event.target.value })} />
+            </FormField>
         </>}
     />;
 }
