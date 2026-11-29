@@ -8,7 +8,7 @@ import FooterSettings, { PageNavigationField } from '../components/FooterSetting
 import { LEGAL_DOCUMENT_PART } from '../../shared/legalDocuments.mjs';
 import Switch from '../ui/Switch.jsx';
 import MenuItemsField from './MenuItemsField.jsx';
-import { MENU_PART, PAGE_MENU_ANCHOR, supportsPageMenuAnchor } from '../../shared/pageMenu.mjs';
+import { MENU_PART, PAGE_MENU_ANCHOR, pageMenuAnchorLabel, supportsPageMenuAnchor } from '../../shared/pageMenu.mjs';
 import { changePageMenuAnchor } from '../../shared/partModel.js';
 
 export default function PartEditor({
@@ -70,6 +70,7 @@ export default function PartEditor({
                     name="pageMenuAnchorLabel"
                     schema={{ type: 'input', label: 'Название пункта меню' }}
                     value={anchor.label ?? ''}
+                    placeholder={pageMenuAnchorLabel(props, partMetadata)}
                     onChange={(label) => onPropChange(PAGE_MENU_ANCHOR, { ...anchor, label })}
                 />}
                 {part === '@kroy/footer' ? <FooterSettings pages={pages} value={props} onChange={onPropsChange} legalDocumentActions={legalDocumentActions} /> : Object.entries(fields).map(([name, schema]) => (

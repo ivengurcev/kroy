@@ -17,7 +17,7 @@ function CatalogCategoryField({ value, onChange, catalog }) {
     return <label className={styles.field}>Категория<Select value={value ?? ''} onChange={(event) => onChange(event.target.value)}><option value="">Выбрать...</option><option value="__all__">Все товары</option><option value="__uncategorized__">Без категории</option>{catalog?.categories?.map((category) => <option value={category.id} key={category.id}>{category.name}</option>)}</Select></label>;
 }
 
-export default function Field({ name, schema, value, onChange, catalog, reviews, materialSections, richTextVariant = 'compact' }) {
+export default function Field({ name, schema, value, placeholder, onChange, catalog, reviews, materialSections, richTextVariant = 'compact' }) {
     const label = schema.label ?? name;
     const maxLength = schema.validators?.maxLength;
 
@@ -73,6 +73,7 @@ export default function Field({ name, schema, value, onChange, catalog, reviews,
                     <Input
                         type={inputType}
                         value={value ?? ''}
+                        placeholder={placeholder}
                         maxLength={maxLength}
                         onChange={(event) => onChange(event.target.value)}
                     />
