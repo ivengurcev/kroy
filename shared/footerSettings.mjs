@@ -150,7 +150,7 @@ export function projectHeader(block, pages) {
     return {
         ...block,
         props: {
-            title: block.props.title,
+            ...block.props,
             navigation: (Array.isArray(block.props.navigation) ? block.props.navigation : []).flatMap((link) => {
                 const page = pages.find(({ id }) => id === link?.pageId?.toLowerCase?.());
                 return page ? [{ href: page.path, label: page.title }] : [];

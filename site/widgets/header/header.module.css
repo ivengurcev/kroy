@@ -1,20 +1,99 @@
 .header {
+    background: var(--site-color-bg);
+    color: var(--site-color-text);
+    overflow-wrap: anywhere;
+}
+
+.inner {
+    width: min(var(--site-container-max), calc(100% - var(--site-page-gutter) * 2));
+    margin-inline: auto;
+}
+
+.mainRow,
+.topRow {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--site-space-2, 8px) var(--site-space-4, 16px);
-    padding: var(--site-space-4, 16px);
-    overflow-wrap: anywhere;
+    gap: var(--site-space-2) var(--site-space-6);
+    padding-block: var(--site-space-3);
 }
 
-.header nav {
+.top {
+    background: var(--site-color-surface);
+    border-block-end: var(--site-line-width) solid var(--site-color-border);
+    font-size: var(--site-font-size-small);
+}
+
+.topRow { padding-block: var(--site-space-1); }
+
+.brand {
+    display: flex;
+    align-items: center;
+    flex: 1 1 100%;
+    min-width: 0;
+    gap: var(--site-space-3);
+    text-decoration: none;
+}
+
+.logo {
+    flex: 0 0 auto;
+    inline-size: var(--site-space-12);
+    block-size: var(--site-space-12);
+    object-fit: contain;
+}
+
+.brandText,
+.contacts {
+    display: grid;
+    min-width: 0;
+}
+
+.name { font-size: var(--site-font-size-lead); font-weight: 600; }
+.description, .contacts > span { color: var(--site-color-text-secondary); font-size: var(--site-font-size-small); }
+
+.location,
+.navigation ul {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--site-space-2, 8px) var(--site-space-4, 16px);
+    align-items: center;
+    gap: 0 var(--site-space-4);
 }
 
-.header a {
-    color: inherit;
-    padding-block: 0.5em;
+.navigation ul { margin: 0; padding: 0; list-style: none; }
+.header a { color: inherit; }
+
+.phone,
+.location a,
+.navigation a,
+.cta {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--site-space-12);
+}
+
+.header .cta {
+    padding-inline: var(--site-space-3);
+    border: var(--site-line-width) solid currentColor;
+    border-radius: var(--site-radius-base);
+    color: var(--site-color-accent);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.header a:hover { color: var(--site-color-accent-hover); }
+.header a:focus-visible {
+    outline: var(--site-line-width-2) solid var(--site-color-accent);
+    outline-offset: var(--site-line-width-2);
+}
+
+@container (min-width: 768px) {
+    .brand { flex-basis: 40%; }
+    .contacts .phone, .topRow .phone, .location a { min-block-size: var(--site-space-8); }
+    .inlineBrandText {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0 var(--site-space-3);
+    }
 }
