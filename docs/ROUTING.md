@@ -85,9 +85,11 @@ admin/api/public/static/uploads. Это не полный список инфр�
 | `POST /media` | Загрузка изображения |
 
 `PUT /pages/:pageId` принимает `templateSelection: { mode, id }` и/или
-`templateChanges: { id, expectedVersion, propsByIndex }`. При этих правках
-нужен `expectedSelection: { mode, id }`; для итогового `inherit` —
-`expectedDefaultTemplateId`. Структуру шаблона из страницы изменить нельзя.
+`templateChanges: { id, expectedVersion, propsByIndex, viewByIndex }`.
+Карты содержат полные `props` и `view: { name, props }` соответственно
+по индексам изменённых блоков; нужна хотя бы одна запись в любой из карт.
+При этих правках нужен `expectedSelection: { mode, id }`; для итогового
+`inherit` — `expectedDefaultTemplateId`. Структуру шаблона из страницы изменить нельзя.
 При `footerChanges: { props, expectedVersion }` и успешной записи ответ
 содержит `footer: { props, version }`. При конфликте любой версии возвращается
 `409` и транзакция целиком откатывается. См. [FOOTER.md](FOOTER.md).

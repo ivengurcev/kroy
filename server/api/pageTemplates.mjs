@@ -282,13 +282,18 @@ export function putPageLayout(c, pageId, body) {
             }
             if (hasTemplate) {
                 const change = body.templateChanges;
-                if (!fields(change, ['id', 'expectedVersion', 'propsByIndex']) || !isPlainObject(change.propsByIndex)
-                    || !Object.keys(change.propsByIndex).length) reject(400, 'Некорректные изменения шаблона');
+                if (!fields(change, ['id', 'expectedVersion', 'propsByIndex', 'viewByIndex'])) {
+                    reject(400, 'Некорректные изменения шаблона');
+                }
+                const { propsByIndex = {}, viewByIndex = {} } = change;
+                if (!isPlainObject(propsByIndex) || !isPlainObject(viewByIndex)) reject(400, 'Некорректные изменения шаблона');
+                const changes = [...Object.entries(propsByIndex), ...Object.entries(viewByIndex)];
+                if (!changes.length) reject(400, 'Некорректные изменения шаблона');
                 if (change.id !== effective?.id) reject(409, 'Выбор шаблона изменился', { code: 'selection_conflict' });
                 template = await lockedTemplate(client, site.id, change.id);
                 checkVersion(change.expectedVersion, template.version, 'template_conflict');
-                if (Object.entries(change.propsByIndex).some(([index, props]) =>
-                    !/^(0|[1-9]\d*)$/.test(index) || Number(index) >= template.content.length || !isPlainObject(props))) {
+                if (changes.some(([index, value]) =>
+                    !/^(0|[1-9]\d*)$/.test(index) || Number(index) >= template.content.length || !isPlainObject(value))) {
                     reject(400, 'Некорректные свойства блока шаблона');
                 }
             }
@@ -311,8 +316,12 @@ export function putPageLayout(c, pageId, body) {
             page.templateId = selection.id;
         }
         if (template) {
-            const { propsByIndex } = body.templateChanges;
-            const content = template.content.map((block, index) => Object.hasOwn(propsByIndex, index) ? { ...block, props: propsByIndex[index] } : block);
+            const { propsByIndex = {}, viewByIndex = {} } = body.templateChanges;
+            const content = template.content.map((block, index) => ({
+                ...block,
+                props: propsByIndex[index] ?? block.props,
+                view: viewByIndex[index] ?? block.view,
+            }));
             template = await updateTemplate(client, site.id, template, { ...template, content });
         }
         if (hasContent || hasSelection || hasLegalFlag) {

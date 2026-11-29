@@ -298,6 +298,8 @@ export default function Editor() {
                 id: layout.id, expectedVersion: base.layout.version,
                 propsByIndex: Object.fromEntries(layout.content.flatMap(({ props }, index) =>
                     props === base.layout.content[index].props ? [] : [[index, props]])),
+                viewByIndex: Object.fromEntries(layout.content.flatMap(({ view }, index) =>
+                    view === base.layout.content[index].view ? [] : [[index, view]])),
             };
         }
         if (selectionDirty || templateDirty) {
@@ -397,45 +399,29 @@ export default function Editor() {
         setContent(nextContent);
     }
 
-    function updateProp(id, name, value) {
+    function updateBlock(id, update, shared) {
         markDirty();
-        setContent((previous) =>
-            previous.map((item) =>
-                item.id === id
-                    ? {
-                        ...item,
-                        props: {
-                            ...item.props,
-                            [name]: value,
-                        },
-                    }
-                    : item
-            )
-        );
+        const updateContent = (items) => items.map((item) => item.id === id ? update(item) : item);
+        if (shared) {
+            setLayout((current) => ({ ...current, content: updateContent(current.content) }));
+        } else {
+            setContent(updateContent);
+        }
     }
 
-    function changeView(id, name) {
-        markDirty();
-        setContent((previous) => previous.map((item) => {
-            if (item.id !== id) return item;
-            return changePartView(item, name, metadata[item.part], widgetMetadata);
-        }));
+    function updateProp(id, name, value, shared = false) {
+        updateBlock(id, (item) => ({ ...item, props: { ...item.props, [name]: value } }), shared);
     }
 
-    function updateViewProp(id, name, value) {
-        markDirty();
-        setContent((previous) => previous.map((item) => item.id === id
-            ? {
-                ...item,
-                view: {
-                    ...item.view,
-                    props: {
-                        ...item.view.props,
-                        [name]: value,
-                    },
-                },
-            }
-            : item));
+    function changeView(id, name, shared = false) {
+        updateBlock(id, (item) => changePartView(item, name, metadata[item.part], widgetMetadata), shared);
+    }
+
+    function updateViewProp(id, name, value, shared = false) {
+        updateBlock(id, (item) => ({
+            ...item,
+            view: { ...item.view, props: { ...item.view.props, [name]: value } },
+        }), shared);
     }
 
     function updatePageDetails(updatedPage) {
@@ -557,11 +543,9 @@ export default function Editor() {
                 templateName: layout?.name, linkPages, siteName: site?.name,
                 legalDocumentActions: { refresh: refreshLinkPages, onSaved: legalDocumentSaved, setDirty: setLegalDocumentDirty },
                 onFooterChange: (props) => { setFooter(props); markDirty(); },
-                onSharedPropChange: (id, name, value) => {
-                    setLayout((current) => ({ ...current, content: current.content.map((block) =>
-                        block.id === id ? { ...block, props: { ...block.props, [name]: value } } : block) }));
-                    markDirty();
-                },
+                onSharedPropChange: (id, name, value) => updateProp(id, name, value, true),
+                onSharedViewChange: (id, name) => changeView(id, name, true),
+                onSharedViewPropChange: (id, name, value) => updateViewProp(id, name, value, true),
             }}
             onPageDetailsChange={updatePageDetails}
             onPageAppearancePreview={setAppearancePreview}

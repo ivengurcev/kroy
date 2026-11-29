@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Page from '../../site/runtime/Page.jsx';
 import { SiteTheme } from '../../site/runtime/SiteRoot.jsx';
 import { projectPageBlock } from '../../shared/pageTemplates.mjs';
-import { MENU_PART, menuPages, pageMenuContext, PAGE_MENU_ANCHOR_PREFIX, supportsPageMenuAnchor } from '../../shared/pageMenu.mjs';
+import { MENU_PART, menuPages, pageMenuContext, PAGE_MENU_ANCHOR_PREFIX } from '../../shared/pageMenu.mjs';
 import PartEditor from './PartEditor.jsx';
 import styles from './EditorWorkspace.module.css';
 import Card from '../ui/Card.jsx';
@@ -101,6 +101,8 @@ export default function EditorWorkspace({
     onViewPropChange,
     onFooterChange,
     onSharedPropChange,
+    onSharedViewChange,
+    onSharedViewPropChange,
     legalDocumentActions,
 }) {
     const [picker, setPicker] = useState(null);
@@ -230,7 +232,7 @@ export default function EditorWorkspace({
             : own ? undefined : `Общий элемент шаблона. Изменения затронут все страницы, использующие шаблон „${templateName}“`;
         const fields = metadata[item.part]?.fields ?? {};
         const displayed = isFooter ? { ...item, props: footerPreview } : projectPageBlock(item, pagesById);
-        const canEdit = metadata[item.part] && (own || isFooter || supportsPageMenuAnchor(metadata[item.part]) || Object.keys(fields).length);
+        const canEdit = Boolean(metadata[item.part]);
         const isEditing = item.id === editingPartId;
         const isMenu = item.part === MENU_PART;
         const anchor = targets.get(item);
@@ -245,7 +247,7 @@ export default function EditorWorkspace({
                         part={item.part}
                         partMetadata={metadata[item.part]}
                         pages={linkPages}
-                        propsOnly={!own}
+                        propsOnly={isFooter}
                         onPropsChange={isFooter ? onFooterChange : undefined}
                         legalDocumentActions={isFooter ? legalDocumentActions : undefined}
                         partContract={metadata[item.part]?.contract}
@@ -255,8 +257,8 @@ export default function EditorWorkspace({
                         reviews={reviews}
                         materialSections={materialSections}
                         onPropChange={(name, value) => (own ? onPropChange : onSharedPropChange)(item.id, name, value)}
-                        onViewChange={(name) => onViewChange(item.id, name)}
-                        onViewPropChange={(name, value) => onViewPropChange(item.id, name, value)}
+                        onViewChange={(name) => (own ? onViewChange : onSharedViewChange)(item.id, name)}
+                        onViewPropChange={(name, value) => (own ? onViewPropChange : onSharedViewPropChange)(item.id, name, value)}
                     />
                 </div>
             </div>
