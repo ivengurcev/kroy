@@ -137,8 +137,8 @@ bun run dev
 
 ## Production
 
-Production работает без Docker: системный PostgreSQL, Bun 1.4.5, отдельный
-Kroy Nginx под systemd и внешний системный Nginx.
+Production работает без Docker: системный PostgreSQL, Bun из `packageManager`
+в `package.json`, отдельный Kroy Nginx под systemd и внешний системный Nginx.
 Provisioning/deploy находятся в `infra/ansible`; inventory —
 `infra/ansible/inventory`. Начальная команда:
 
@@ -151,10 +151,11 @@ Compose не предназначен для VPS и не управляет prod
 проверка systemd, rsync и playbook требует целевого VPS; локальная разработка
 их не запускает.
 
-Bootstrap устанавливает закреплённый Bun 1.4.5 и настраивает systemd для
-запуска сервера и Nginx через Bun. Ansible deploy устанавливает зависимости из
-`bun.lock` и исключает локальный `node_modules` из rsync. Данные, `.env`,
-опубликованные релизы и Nginx-конфигурации сохраняются. Подробности — в
+Bootstrap выполняет первичную настройку VPS. `bun run deploy app` при
+необходимости обновляет Bun, применяет управляемые конфигурации systemd и
+Nginx и устанавливает зависимости из `bun.lock`. Локальный `node_modules`
+исключён из rsync; данные, `.env`, сертификаты и опубликованные релизы
+сохраняются. Подробности — в
 [Ansible-инструкции](ansible/README.md).
 
 

@@ -2,6 +2,7 @@
 - name: Configure the separate Kroy Nginx instance
   hosts: kroy
   become: true
+  gather_facts: false
   vars:
     kroy_root: /srv/kroy
     kroy_user: kroy
@@ -11,6 +12,7 @@
     kroy_nginx_config: "{{ kroy_root }}/dist/kroy/nginx/nginx.conf"
     kroy_letsencrypt_live: /etc/letsencrypt/live/oysite.ru
     kroy_domains:
+      - oysite.ru
       - '*.oysite.ru'
   tasks:
     - name: Check whether Kroy Nginx runtime configuration exists
@@ -69,57 +71,33 @@
       ansible.builtin.template:
         src: templates/kroy-nginx.service.j2
         dest: /etc/systemd/system/kroy-nginx.service
+        owner: root
+        group: root
         mode: '0644'
-      notify: Restart Kroy Nginx
+      register: kroy_nginx_unit
 
-    - name: Add system Nginx reverse proxy for Oysite domains
+    - name: Check whether the legacy placeholder is still installed
+      ansible.builtin.stat:
+        path: /etc/nginx/conf.d/oysite-placeholder.conf
+      register: kroy_legacy_placeholder
+
+    - name: Remove the legacy Oysite placeholder virtual host before reload
+      ansible.builtin.file:
+        path: /etc/nginx/conf.d/oysite-placeholder.conf
+        state: absent
+      when: kroy_remove_legacy_placeholder | default(true) | bool
+      notify: Reload system Nginx
+
+    - name: Install system Nginx reverse proxy for Oysite domains
       ansible.builtin.template:
         src: templates/oysite-proxy.conf.j2
         dest: /etc/nginx/conf.d/oysite-kroy.conf
+        owner: root
+        group: root
         mode: '0644'
+      when: (kroy_remove_legacy_placeholder | default(true) | bool) or not kroy_legacy_placeholder.stat.exists
       vars:
         proxy_domains: "{{ kroy_domains }}"
-        tls_enabled: "{{ kroy_tls_enabled }}"
-      notify: Reload system Nginx
-
-    - name: Ensure Oysite placeholder directory exists
-      ansible.builtin.file:
-        path: /var/www/oysite
-        state: directory
-        owner: root
-        group: root
-        mode: '0755'
-
-    - name: Install Oysite placeholder page
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/files/oysite-placeholder/index.html"
-        dest: /var/www/oysite/index.html
-        owner: root
-        group: root
-        mode: '0644'
-
-    - name: Install Oysite logo for placeholder
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../../design/oysite-brand-kit/logo/oysite-logo.svg"
-        dest: /var/www/oysite/logo.svg
-        owner: root
-        group: root
-        mode: '0644'
-
-    - name: Install Oysite favicon for placeholder
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../../design/oysite-brand-kit/icons/favicon.svg"
-        dest: /var/www/oysite/favicon.svg
-        owner: root
-        group: root
-        mode: '0644'
-
-    - name: Add Oysite placeholder virtual host
-      ansible.builtin.template:
-        src: templates/oysite-placeholder.conf.j2
-        dest: /etc/nginx/conf.d/oysite-placeholder.conf
-        mode: '0644'
-      vars:
         tls_enabled: "{{ kroy_tls_enabled }}"
       notify: Reload system Nginx
 
@@ -129,20 +107,16 @@
         enabled: true
         daemon_reload: true
 
-    - name: Start Kroy Nginx when its configuration is available
+    - name: Apply Kroy Nginx unit and runtime configuration changes
       ansible.builtin.systemd:
         name: kroy-nginx
-        state: started
+        state: >-
+          {{ 'restarted' if kroy_nginx_unit.changed
+             else 'reloaded' if kroy_nginx_config_changed | default(false) | bool
+             else 'started' }}
       when: kroy_nginx_runtime_ready
 
   handlers:
-    - name: Restart Kroy Nginx
-      ansible.builtin.systemd:
-        name: kroy-nginx
-        state: restarted
-        daemon_reload: true
-      when: kroy_nginx_runtime_ready
-
     - name: Validate system Nginx
       ansible.builtin.command:
         argv: [nginx, -t]

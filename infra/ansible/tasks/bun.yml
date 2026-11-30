@@ -1,0 +1,84 @@
+---
+- name: Read the required Bun version from package.json
+  ansible.builtin.set_fact:
+    kroy_bun_package_manager: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../package.json') | from_json).packageManager }}"
+
+- name: Require an exact Bun version and a supported host
+  ansible.builtin.assert:
+    that:
+      - kroy_bun_package_manager is match('^bun@[0-9]+\.[0-9]+\.[0-9]+$')
+      - ansible_facts.distribution == 'Ubuntu'
+      - ansible_facts.distribution_version == '24.04'
+      - ansible_facts.architecture == 'x86_64'
+    fail_msg: "Set packageManager to bun@<exact version> in package.json. Bun deployment supports Ubuntu 24.04 x86_64 only."
+
+- name: Check installed Bun version
+  ansible.builtin.command:
+    argv: ["{{ kroy_bun_binary }}", --version]
+  register: kroy_installed_bun
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install Bun when missing or mismatched
+  when:
+    - not ansible_check_mode
+    - kroy_installed_bun.rc != 0 or (kroy_installed_bun.stdout | trim) != kroy_required_bun
+  vars:
+    kroy_required_bun: "{{ kroy_bun_package_manager.split('@')[1] }}"
+    kroy_bun_release_url: "https://github.com/oven-sh/bun/releases/download/bun-v{{ kroy_required_bun }}"
+    kroy_bun_asset: bun-linux-x64-baseline
+    kroy_bun_candidate: "{{ kroy_bun_temp.path }}/{{ kroy_bun_asset }}/bun"
+  block:
+    - name: Create a private Bun staging directory
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: kroy-bun-
+      register: kroy_bun_temp
+
+    - name: Download Bun and verify the published release checksum
+      ansible.builtin.get_url:
+        url: "{{ kroy_bun_release_url }}/{{ kroy_bun_asset }}.zip"
+        dest: "{{ kroy_bun_temp.path }}/{{ kroy_bun_asset }}.zip"
+        checksum: "sha256:{{ kroy_bun_release_url }}/SHASUMS256.txt"
+        tmp_dest: "{{ kroy_bun_temp.path }}"
+        use_netrc: false
+        mode: '0600'
+
+    - name: Extract Bun using the system Python
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_facts.python.executable }}"
+          - -m
+          - zipfile
+          - -e
+          - "{{ kroy_bun_temp.path }}/{{ kroy_bun_asset }}.zip"
+          - "{{ kroy_bun_temp.path }}"
+
+    - name: Make the staged Bun executable
+      ansible.builtin.file:
+        path: "{{ kroy_bun_candidate }}"
+        mode: '0700'
+
+    - name: Verify the staged Bun version before replacing the installed binary
+      ansible.builtin.command:
+        argv: ["{{ kroy_bun_candidate }}", --version]
+      register: kroy_staged_bun
+      changed_when: false
+      failed_when: kroy_staged_bun.rc != 0 or (kroy_staged_bun.stdout | trim) != kroy_required_bun
+
+    - name: Install the verified Bun binary
+      ansible.builtin.copy:
+        src: "{{ kroy_bun_candidate }}"
+        dest: "{{ kroy_bun_binary }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0755'
+
+  always:
+    - name: Remove the private Bun staging directory
+      ansible.builtin.file:
+        path: "{{ kroy_bun_temp.path }}"
+        state: absent
+      when: kroy_bun_temp.path is defined

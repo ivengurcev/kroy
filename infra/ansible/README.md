@@ -1,39 +1,36 @@
-# Kroy Nginx на VPS
+# Развёртывание Kroy на VPS
 
 Ansible-шаблоны запускают один отдельный экземпляр установленного системного
 Nginx от пользователя приложения. Системный Nginx остаётся владельцем HTTPS и
-проксирует домены Oysite на `127.0.0.1:8080`.
+проксирует `oysite.ru` и `*.oysite.ru` на `127.0.0.1:8080`.
 
 Хост задаётся переменной `KROY_REMOTE_HOST`; файл `inventory` — исполняемый
 скрипт, который читает её для Ansible. Без переменной inventory завершается
 ошибкой.
 
-Перед применением задайте `kroy_root`, `kroy_user`, при необходимости
-`kroy_group`, и `kroy_domains` через `-e`. Playbook идемпотентно
-создаёт системную группу, пользователя без интерактивного shell, рабочий
+При необходимости переопределите `kroy_root`, `kroy_user` и `kroy_group` через `-e`.
+Для `oysite.ru` и `*.oysite.ru` оставьте стандартный список `kroy_domains`.
+Bootstrap идемпотентно создаёт системную группу, пользователя без интерактивного shell, рабочий
 каталог и runtime-каталоги с правильным владельцем. Пользователь SSH-подключения
 добавляется в группу Kroy, а каталоги получают setgid и права `2770`, поэтому
 переданные им файлы наследуют группу `kroy` и доступны сборщику `kroy`.
 Существующий пользователь и каталоги не пересоздаются и не удаляются.
 
 Bootstrap устанавливает системные зависимости: Nginx, PostgreSQL, `rsync`,
-`acl`, `python3-psycopg2`, `unzip` и Bun `1.4.5`. Bun загружается из закреплённого
-Linux x64 baseline archive с проверкой SHA-256 и устанавливается в
-`/usr/local/bin/bun`. Проверяется Ubuntu 24.04 x86_64. Playbook не устанавливает
-Node.js, NodeSource, Corepack или Yarn.
-
-Playbook не перезаписывает основной `nginx.conf`; он добавляет отдельный файл в
-`conf.d` и systemd unit Kroy.
-TLS-сертификаты намеренно не настраиваются.
+`acl` и `python3-psycopg2`. Поддерживается Ubuntu 24.04 x86_64. Bootstrap и
+deploy читают точную версию Bun из `packageManager` в корневом `package.json`.
+Если `/usr/local/bin/bun` отсутствует или версия отличается, Ansible скачивает
+Linux x64 baseline из официального релиза Bun, сверяет архив с опубликованным
+`SHASUMS256.txt` и проверяет версию перед заменой бинарника.
 
 Для загрузки документов до 10 МБ нужны обновлённый системный reverse proxy
-из bootstrap и актуальная сгенерированная конфигурация Nginx сайта.
+из deploy и актуальная сгенерированная конфигурация Nginx сайта.
 
 Для первоначального выпуска сертификата `oysite.ru` и `*.oysite.ru` используйте
 отдельный playbook после настройки DNS-записи `_acme-challenge.oysite.ru`:
 
 ```bash
-ansible-playbook -i infra/ansible/inventory infra/ansible/kroy-https.yml \
+ansible-playbook -i infra/ansible/inventory infra/ansible/kroy-https.yml -K \
   -e acme_dns_credentials_path="$HOME/.config/kroy/acme-dns.json"
 ```
 
@@ -53,8 +50,8 @@ SSH-доступ и `rsync`. Установите коллекции:
 ansible-galaxy collection install -r infra/ansible/requirements.yml
 ```
 
-Bootstrap настраивает отдельный `kroy-nginx`, системный reverse proxy и страницу-
-заглушку Oysite, не перезаписывая основной `nginx.conf` и не затрагивая другие
+Bootstrap настраивает отдельный `kroy-nginx` и системный reverse proxy,
+не перезаписывая основной `nginx.conf` и не затрагивая другие
 приложения сервера или конфигурацию PostgreSQL. Выпуск TLS-сертификатов остаётся
 отдельной задачей `kroy-https.yml`. Пользователь берётся из настроек Ansible,
 inventory или `~/.ssh/config`. После bootstrap переподключитесь по SSH, чтобы обновилось
@@ -63,35 +60,26 @@ inventory или `~/.ssh/config`. После bootstrap переподключи�
 запускать только скрипты Kroy от имени `kroy`. Отдельное правило разрешает
 без пароля только `start`/`restart` для `kroy-app` и `start`/`reload` для
 `kroy-nginx`.
-Изменения этих правил применяются повторным запуском bootstrap с sudo-паролем;
-в обычном `bun run deploy app` пароль не требуется.
+Изменения правил sudoers применяются через bootstrap. Для обновления Bun,
+системных файлов и сервисов deploy использует Ansible `become`. В интерактивном
+терминале `bun run deploy app` по умолчанию запрашивает пароль через Ansible.
+Если `become` уже настроен без запроса пароля, задайте
+`ANSIBLE_BECOME_ASK_PASS=false`. Неинтерактивный запуск использует настроенный
+в Ansible способ эскалации.
 
 Только Bun можно установить отдельно, не запуская остальную настройку сервера:
 
 ```bash
-ansible-playbook -i infra/ansible/inventory infra/ansible/kroy-bootstrap.yml \
+ansible-playbook -i infra/ansible/inventory infra/ansible/kroy-bootstrap.yml -K \
   --tags bun-install
 ```
 
-Обычный bootstrap устанавливает Bun, системные пакеты, пользователя, службы и
-конфигурацию Nginx. Systemd запускает приложение командой
-`bun --no-install server.mjs --serve`, а `kroy-nginx.service` подготавливает
-конфигурацию через Bun `ExecStartPre`.
-Защищённый runner тоже работает на Bun: он ограничивает набор команд файлами
-`package.json`, запускает скрипты через `bun run` и проверяет импорт Vyaz.
-
-В Ansible deploy сначала локально выполняются `bun install --frozen-lockfile`
-и `bun run vyaz:build`. После передачи файлов на VPS зависимости устанавливаются
-повторно от пользователя `kroy` с той же замороженной Bun lockfile; затем
-проверяется импорт `@vyaz/core/createApp.mjs`, применяются миграции и служба
-перезапускается. Публикация из `scripts/publishSite.mjs` и административного API
-запускает дочерние Bun-процессы через `process.execPath`; эти цепочки успешно
-прошли Bun-тестирование на этапе 2.
+Обновление Bun не обращается к APT: архив распаковывает системный Python.
 
 Для первоначальной настройки сервера, PostgreSQL и `.env` выполните bootstrap:
 
 ```bash
-ansible-playbook -i infra/ansible/inventory infra/ansible/kroy-bootstrap.yml \
+ansible-playbook -i infra/ansible/inventory infra/ansible/kroy-bootstrap.yml -K \
   -e kroy_root=/srv/kroy \
   -e kroy_user=kroy
 ```
@@ -106,42 +94,84 @@ bun run deploy app
 Эквивалентный прямой вызов Ansible:
 
 ```bash
-ansible-playbook -i infra/ansible/inventory infra/ansible/kroy-deploy.yml \
+ansible-playbook -i infra/ansible/inventory infra/ansible/kroy-deploy.yml -K \
   -e kroy_root=/srv/kroy \
-  -e kroy_user=kroy \
-  -e 'kroy_domains=["example.oysite.ru"]'
+  -e kroy_user=kroy
 ```
 
-Отдельный запуск `kroy-nginx.yml` больше не требуется: bootstrap устанавливает и
-включает сервис, настраивает системный reverse proxy и placeholder. На чистом
-сервере `kroy-nginx` запускается первым deploy после появления приложения и
-сгенерированной конфигурации; при повторном bootstrap уже работающий сервис не
-перезапускается без изменения его unit-файла.
+Обычный deploy обновляет оба systemd unit-файла, защищённый runner и управляемый
+системный reverse proxy. На чистом сервере `kroy-nginx` запускается при первом
+deploy после генерации конфигурации. При последующих deploy изменение его unit
+вызывает перезапуск, а изменение контрольной суммы конфигурации — reload.
+Системный Nginx перечитывает изменённую конфигурацию после `nginx -t`.
 
-Provision создаёт роль PostgreSQL `kroy` с `LOGIN`, базу `kroy` и файл
+## Переключение oysite.ru с заглушки на опубликованный сайт
+
+1. Пока системный Nginx отдаёт заглушку, создайте сайт с доменом `oysite.ru`
+   (если домен уже привязан, используйте существующий сайт):
+
+   ```bash
+   bun run remote site:create oysite oysite.ru Oysite
+   ```
+
+   Для доступа к редактору до переключения можно привязать свободный поддомен,
+   который уже обслуживается wildcard DNS и прокси. Например:
+
+   ```bash
+   bun run remote site:domain:add oysite staging.oysite.ru
+   bun run deploy site oysite
+   ```
+
+   Откройте `https://staging.oysite.ru/admin` с учётной записью, имеющей доступ к
+   сайту, наполните главную и укажите `oysite.ru` основным доменом в настройках
+   SEO. Снова выполните `bun run deploy site oysite`. Если используете существующий
+   сайт, подставьте его slug.
+2. На VPS проверьте, что внутренний Nginx отдаёт опубликованную главную для
+   `oysite.ru`: `curl -fsS -H 'Host: oysite.ru' http://127.0.0.1:8080/`.
+   Проверьте содержимое ответа. Сохраните копии существующих
+   `/etc/nginx/conf.d/oysite-kroy.conf` и `/etc/nginx/conf.d/oysite-placeholder.conf`
+   вне каталогов, подключаемых Nginx. В выводе `sudo nginx -T` убедитесь, что эти
+   имена не объявлены в сторонних виртуальных хостах.
+3. Только после этого запустите переключение:
+
+   ```bash
+   ansible-playbook -i infra/ansible/inventory infra/ansible/kroy-nginx.yml -K
+   ```
+
+   Используйте те же настройки `kroy_root` и `kroy_user`, что и при bootstrap.
+   Bootstrap и `kroy-https.yml` также импортируют этот playbook: не запускайте
+   их с новой конфигурацией до проверки опубликованного сайта. Обычный deploy
+   сохраняет заглушку и пропускает обновление reverse proxy, пока она установлена.
+   Отдельный запуск playbook удаляет старый vhost заглушки, затем проверяет и
+   перезагружает системный Nginx.
+   Сертификат, продление и DNS для переключения менять не нужно.
+4. Проверьте `https://oysite.ru/` и действующий поддомен `*.oysite.ru`. Если
+   требуется откат, восстановите оба сохранённых конфига, выполните
+   `sudo nginx -t` и `sudo systemctl reload nginx`. Файлы прежней заглушки
+   в `/var/www/oysite` остаются на месте для отката.
+
+Bootstrap создаёт роль PostgreSQL `kroy` с `LOGIN`, базу `kroy` и файл
 `/srv/kroy/.env` с правами `0600`. Пароль базы и `AUTH_SECRET` генерируются
 только при первом запуске. Существующий `.env` не перезаписывается; если роль
 базы отсутствует, она восстанавливается с паролем из этого файла.
 
-`kroy-deploy.yml` не импортирует bootstrap или provision и не устанавливает
-системные пакеты, пользователей или PostgreSQL. При отсутствии Bun `1.4.5` deploy
-завершается с рекомендацией запустить bootstrap. `kroy-provision.yml` сохранён
-как совместимая точка входа и вызывает bootstrap.
+`kroy-deploy.yml` не выполняет provisioning, не обращается к APT и не обновляет
+Ubuntu, PostgreSQL или другие системные пакеты. `kroy-provision.yml` остаётся
+совместимой точкой входа для начального bootstrap.
 
 Перед deploy на локальной машине выполняются `bun install --frozen-lockfile` и
-`bun run vyaz:build`; проверяются Bun `1.4.5`, `package.json` и `bun.lock`.
+`bun run vyaz:build`. Можно использовать любую локальную версию Bun, с которой
+эти команды проходят; точное совпадение требуется только на VPS.
 Через rsync передаются исходники и сборка `dist`. Данные передаются напрямую от
 пользователя SSH-подключения. Исключаются `.git`
 (в том числе внутри субмодулей), `.env` и `.env.*`, `dist/sites`, конфигурации
 `dist/kroy/nginx`, `data/`, все локальные `node_modules`, логи и `infra/ansible/`.
 `--delete` и `--chown` не используются: серверные данные и конфигурации
-сохраняются. Перед проверкой Bun deploy удаляет из `/srv/kroy` только устаревшие
-`.pnp.cjs`, `.pnp.loader.mjs`, `.yarn/`, `.yarnrc.yml` и `yarn.lock`.
+сохраняются.
 На VPS защищённый runner от имени `kroy` выполняет
 `bun install --frozen-lockfile` до миграций. Существующие `.env`, PostgreSQL
 данные, опубликованные релизы, медиа и Nginx-конфиги остаются вне синхронизации.
 
-После bootstrap systemd-units `kroy-app` и `kroy-nginx` подготовлены для Bun.
 Deploy проверяет импорт Vyaz, выполняет `bun run db:migrate` через защищённый
 запускатель от имени `kroy`, затем перезапускает приложение и проверяет
 активное состояние сервиса.

@@ -6,16 +6,10 @@
     kroy_root: /srv/kroy
     kroy_user: kroy
     kroy_group: "{{ kroy_user }}"
-    kroy_bun_version: 1.4.5
     kroy_bun_binary: /usr/local/bin/bun
   tasks:
-    - name: Require supported host for Bun runtime
-      ansible.builtin.assert:
-        that:
-          - ansible_facts.distribution == 'Ubuntu'
-          - ansible_facts.distribution_version == '24.04'
-          - ansible_facts.architecture == 'x86_64'
-        fail_msg: "Bun deployment supports Ubuntu 24.04 x86_64 only"
+    - name: Ensure the required Bun runtime is installed
+      ansible.builtin.import_tasks: tasks/bun.yml
       tags: [bun-install]
 
     - name: Install Kroy system dependencies
@@ -29,82 +23,6 @@
         state: present
         update_cache: true
         cache_valid_time: 3600
-
-    - name: Install unzip for Bun archive extraction
-      ansible.builtin.apt:
-        name: unzip
-        state: present
-        update_cache: true
-        cache_valid_time: 3600
-      tags: [bun-install]
-
-    - name: Check installed Bun version
-      ansible.builtin.command: "{{ kroy_bun_binary }} --version"
-      register: kroy_installed_bun_version
-      changed_when: false
-      failed_when: false
-      tags: [bun-install]
-
-    - name: Download pinned Bun release
-      ansible.builtin.get_url:
-        url: "https://github.com/oven-sh/bun/releases/download/bun-v{{ kroy_bun_version }}/bun-linux-x64-baseline.zip"
-        dest: "/var/tmp/bun-v{{ kroy_bun_version }}-linux-x64-baseline.zip"
-        checksum: sha256:e0446eb55995772eb9894bebae9a6be368d985a8b9271ee124486f9946eedd76
-        mode: '0644'
-      when:
-        - kroy_installed_bun_version.rc != 0 or (kroy_installed_bun_version.stdout | trim) != kroy_bun_version
-      tags: [bun-install]
-
-    - name: Create temporary Bun extraction directory
-      ansible.builtin.file:
-        path: "/var/tmp/kroy-bun-v{{ kroy_bun_version }}"
-        state: directory
-        mode: '0755'
-      when:
-        - kroy_installed_bun_version.rc != 0 or (kroy_installed_bun_version.stdout | trim) != kroy_bun_version
-      tags: [bun-install]
-
-    - name: Extract pinned Bun release
-      ansible.builtin.unarchive:
-        src: "/var/tmp/bun-v{{ kroy_bun_version }}-linux-x64-baseline.zip"
-        dest: "/var/tmp/kroy-bun-v{{ kroy_bun_version }}"
-        remote_src: true
-      when:
-        - kroy_installed_bun_version.rc != 0 or (kroy_installed_bun_version.stdout | trim) != kroy_bun_version
-      tags: [bun-install]
-
-    - name: Install Bun binary
-      ansible.builtin.copy:
-        src: "/var/tmp/kroy-bun-v{{ kroy_bun_version }}/bun-linux-x64-baseline/bun"
-        dest: "{{ kroy_bun_binary }}"
-        remote_src: true
-        owner: root
-        group: root
-        mode: '0755'
-      when:
-        - kroy_installed_bun_version.rc != 0 or (kroy_installed_bun_version.stdout | trim) != kroy_bun_version
-      tags: [bun-install]
-
-    - name: Verify installed Bun version
-      ansible.builtin.command: "{{ kroy_bun_binary }} --version"
-      register: kroy_installed_bun_version_after
-      changed_when: false
-      tags: [bun-install]
-
-    - name: Require exact Bun version
-      ansible.builtin.assert:
-        that: (kroy_installed_bun_version_after.stdout | trim) == kroy_bun_version
-        fail_msg: "Expected Bun {{ kroy_bun_version }}, got {{ kroy_installed_bun_version_after.stdout | trim }}"
-      tags: [bun-install]
-
-    - name: Remove temporary Bun archive and extraction
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - "/var/tmp/bun-v{{ kroy_bun_version }}-linux-x64-baseline.zip"
-        - "/var/tmp/kroy-bun-v{{ kroy_bun_version }}"
-      tags: [bun-install]
 
     - name: Determine the SSH connection user
       ansible.builtin.command: id -un
@@ -147,25 +65,8 @@
         - "{{ kroy_root }}"
         - "{{ kroy_root }}/data"
 
-    - name: Install Kroy application systemd unit
-      ansible.builtin.template:
-        src: templates/kroy-app.service.j2
-        dest: /etc/systemd/system/kroy-app.service
-        mode: '0644'
-
-    - name: Enable Kroy application at boot without starting it yet
-      ansible.builtin.systemd:
-        name: kroy-app
-        enabled: true
-        daemon_reload: true
-
-    - name: Install protected Kroy command runner
-      ansible.builtin.template:
-        src: templates/kroy-run.j2
-        dest: /usr/local/sbin/kroy-run
-        owner: root
-        group: root
-        mode: '0755'
+    - name: Configure the Kroy application service and runner
+      ansible.builtin.import_tasks: tasks/app-service.yml
 
     - name: Allow SSH user to run Kroy scripts as kroy
       ansible.builtin.copy:

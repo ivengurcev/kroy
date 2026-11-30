@@ -375,11 +375,13 @@ Webhook определяется текущим Host, проверяет Sign к
 Development: Compose с PostgreSQL 16, app и Nginx; на хост опубликован только
 127.0.0.1:8080. Все JavaScript-сервисы запускаются на Bun 1.4.5. Управление
 Nginx — внутренний HTTP-адаптер validate/reload, без Docker socket. Production:
-системный PostgreSQL, Bun 1.4.5, systemd, отдельный Nginx Kroy и внешний
-системный Nginx с TLS.
-Ansible содержит bootstrap, provision/deploy и отдельный выпуск сертификата
-oysite.ru / *.oysite.ru через Certbot/acme-dns. Автоматическое TLS-подключение
-произвольного клиентского домена не реализовано.
+системный PostgreSQL, Bun из `packageManager` в `package.json`, systemd, отдельный
+Nginx Kroy и внешний системный Nginx с TLS. `oysite.ru` — опубликованный сайт Oysite; системный Nginx
+проксирует его и `*.oysite.ru` в тот же экземпляр Kroy Nginx.
+Первичную настройку выполняет Ansible bootstrap. Обычный deploy обновляет
+приложение, Bun и управляемые конфигурации systemd и Nginx. Выпуск сертификата
+oysite.ru / *.oysite.ru через Certbot/acme-dns выполняется отдельно.
+Автоматическое TLS-подключение произвольного клиентского домена не реализовано.
 
 | Каталог | Назначение |
 |---|---|

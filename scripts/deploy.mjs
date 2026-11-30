@@ -12,9 +12,19 @@ function usage() {
 
 if (target === 'app' && args.length === 0) {
     getRemoteHost();
+    const ansibleArgs = [
+        '-i', join(ROOT, 'infra', 'ansible', 'inventory'),
+        join(ROOT, 'infra', 'ansible', 'kroy-deploy.yml'),
+    ];
+    if (process.stdin.isTTY
+        && process.env.ANSIBLE_BECOME_ASK_PASS === undefined
+        && !process.env.ANSIBLE_BECOME_PASSWORD_FILE) {
+        ansibleArgs.push('--ask-become-pass');
+    }
+
     process.exitCode = await run(
         'ansible-playbook',
-        ['-i', join(ROOT, 'infra', 'ansible', 'inventory'), join(ROOT, 'infra', 'ansible', 'kroy-deploy.yml')],
+        ansibleArgs,
         { cwd: ROOT },
     );
 } else if (target === 'site' && args.length === 1 && SITE_SLUG_PATTERN.test(args[0])) {
