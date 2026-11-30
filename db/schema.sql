@@ -397,6 +397,7 @@ CREATE TABLE public.users (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     password_reset_token_hash text,
     password_reset_expires_at timestamp with time zone,
+    session_version integer DEFAULT 0 NOT NULL,
     CONSTRAINT users_status_check CHECK ((status = ANY (ARRAY['active'::text, 'blocked'::text])))
 );
 
@@ -1082,4 +1083,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('202611270002'),
     ('202611290001'),
     ('202611300001'),
-    ('202611300002');
+    ('202611300002'),
+    ('202611300003');

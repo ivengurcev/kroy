@@ -132,8 +132,8 @@ JSON, сервер сохраняет его в единственном бло�
 
 | Метод и полный URL | Назначение |
 |---|---|
-| `POST /api/password-reset/request` | JSON `{ email }`, общий ответ `202` для существующих и неизвестных адресов |
-| `POST /api/password-reset` | JSON `{ token, password }`, `200` после сброса или `400` для недействительной ссылки |
+| `POST /api/password-reset/request` | JSON `{ email }`, общий ответ `202`; ссылка отправляется только активному администратору текущего сайта без роли superadmin |
+| `POST /api/password-reset` | JSON `{ token, password }`, `200` после сброса или `400` для недействительной ссылки, в том числе выданной для другого сайта |
 | `GET /api/media/:mediaId` | Медиа текущего сайта; документы скачиваются как `attachment` с исходным именем |
 | `POST /api/reviews` | Отправка отзыва в pending; JSON или multipart с фото |
 | `GET /api/payments/status` | Готовность оплаты без раскрытия настроек |

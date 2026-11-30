@@ -14,26 +14,16 @@ function context(body) {
     };
 }
 
-test('request response stays generic even after the email quota is reached', async () => {
-    const origin = process.env.PASSWORD_RESET_ORIGIN;
-    delete process.env.PASSWORD_RESET_ORIGIN;
-    try {
-        for (const email of ['one@example.test', ' ONE@example.test ', 'one@example.test',
-            'one@example.test', 'two@example.test']) {
-            const response = await postPasswordResetRequest(context({ email }));
-            assert.equal(response.status, 202);
-            assert.equal(response.headers.get('Cache-Control'), 'no-store');
-            assert.deepEqual(await response.json(), { ok: true });
-        }
-        for (let i = 0; i < 5; i += 1) {
-            assert.equal((await postPasswordResetRequest(context({ email: 'two@example.test' }))).status, 202);
-        }
-        const response = await postPasswordResetRequest(context({ email: 'three@example.test' }));
-        assert.equal(response.status, 429);
-        assert.ok(Number(response.headers.get('Retry-After')) > 0);
-    } finally {
-        if (origin !== undefined) process.env.PASSWORD_RESET_ORIGIN = origin;
+test('requests without a resolvable site return a generic response and are rate limited', async () => {
+    for (let i = 0; i < 10; i += 1) {
+        const response = await postPasswordResetRequest(context({ email: 'one@example.test' }));
+        assert.equal(response.status, 202);
+        assert.equal(response.headers.get('Cache-Control'), 'no-store');
+        assert.deepEqual(await response.json(), { ok: true });
     }
+    const response = await postPasswordResetRequest(context({ email: 'two@example.test' }));
+    assert.equal(response.status, 429);
+    assert.ok(Number(response.headers.get('Retry-After')) > 0);
 });
 
 test('reset rejects empty passwords and limits invalid token submissions', async () => {

@@ -1,8 +1,10 @@
 import { isValidPassword } from '../../db/passwords.mjs';
 import { issuePasswordReset, resetPassword } from '../../db/passwordRecovery.mjs';
 import { normalizeEmail } from '../../db/users.mjs';
+import isValidHostname from '../../build/nginx/isValidHostname.mjs';
 import { sendEmail } from '../notifications/email.mjs';
 import clientIp from './clientIp.mjs';
+import getCurrentSite from './siteContext.mjs';
 
 const windowMs = 10 * 60 * 1000;
 const attempts = new Map();
@@ -46,25 +48,22 @@ async function readBody(c) {
     }
 }
 
-function resetLink() {
-    const configured = process.env.PASSWORD_RESET_ORIGIN;
-    if (!configured) return null;
-    const origin = new URL(configured);
-    const localHttp = origin.protocol === 'http:' && process.env.NODE_ENV !== 'production'
-        && (origin.hostname === 'localhost' || origin.hostname.endsWith('.localhost')
-            || origin.hostname === '127.0.0.1' || origin.hostname === '[::1]');
-    if ((!localHttp && origin.protocol !== 'https:') || origin.username || origin.password
-        || origin.pathname !== '/' || origin.search || origin.hash) {
-        throw new Error('Invalid password reset origin');
+function resetLink(hostname) {
+    const link = new URL(`https://${hostname}/auth/signin?recovery=reset`);
+    if (process.env.NODE_ENV === 'development' && hostname.endsWith('.localhost')) {
+        const endpoint = new URL(process.env.KROY_DEV_ORIGIN || 'http://localhost:8080');
+        if (endpoint.protocol === 'http:') link.protocol = 'http:';
+        link.port = endpoint.port;
     }
-    return new URL('/auth/signin?recovery=reset', origin);
+    return link;
 }
 
-async function sendResetLink(email) {
+async function sendResetLink(c, email) {
     try {
-        const link = resetLink();
-        if (!link) return;
-        const token = await issuePasswordReset(email);
+        const site = await getCurrentSite(c);
+        if (!site || !isValidHostname(site.hostname) || retryAfter(`email:${site.id}:${email}`, 3)) return;
+        const link = resetLink(site.hostname);
+        const token = await issuePasswordReset(email, site.id);
         if (!token) return;
 
         // URL fragments never reach the web server or its access logs.
@@ -90,9 +89,8 @@ export async function postPasswordResetRequest(c) {
         || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*$/i.test(email.trim())) {
         return c.json({ error: 'invalid_email' }, 400, noStore);
     }
-    const normalized = normalizeEmail(email);
     // Return the same response without waiting for account lookup or SMTP.
-    if (!retryAfter(`email:${normalized}`, 3)) void sendResetLink(normalized);
+    void sendResetLink(c, normalizeEmail(email));
     return c.json({ ok: true }, 202, noStore);
 }
 
@@ -105,7 +103,8 @@ export async function postPasswordReset(c) {
         return c.json({ error: 'invalid_password' }, 400, noStore);
     }
     try {
-        if (!(await resetPassword(token, password))) {
+        const site = await getCurrentSite(c);
+        if (!site || !(await resetPassword(token, password, site.id))) {
             return c.json({ error: 'invalid_token' }, 400, noStore);
         }
         return c.json({ ok: true }, 200, noStore);

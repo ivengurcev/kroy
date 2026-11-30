@@ -6,7 +6,7 @@ export default async function getCurrentSite(c) {
     if (!hostname) return null;
 
     const { rows: [site] } = await pool.query(
-        `SELECT s.id, s.slug, s.name
+        `SELECT s.id, s.slug, s.name, d.hostname
          FROM sites s
          JOIN domains d ON d.site_id = s.id
          WHERE d.hostname = $1`,

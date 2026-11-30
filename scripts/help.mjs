@@ -21,6 +21,7 @@ console.log(`Kroy — команды проекта
   bun run db:rollback                Откатить последнюю миграцию (с подтверждением)
   bun run db:seed                    Заполнить локальную базу тестовыми данными (с подтверждением)
   bun run user:list                  Показать пользователей и их роли на сайтах
+  bun run user:password <email>      Изменить пароль пользователя (скрытый ввод)
 
 Сайты
   bun run site:create vet vet.example.test "Семейный ветеринар"

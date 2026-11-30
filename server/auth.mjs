@@ -11,19 +11,24 @@ async function authorize(credentials) {
     if (!user || user.status !== 'active'
         || !(await verifyPassword(credentials.password, user.password_hash))) return null;
 
-    return { id: user.id, email: user.email, is_superadmin: user.is_superadmin };
+    return { id: user.id, email: user.email, is_superadmin: user.is_superadmin, sessionVersion: user.session_version };
+}
+
+async function findSessionUser(identity, version = 0) {
+    if (!identity?.id || typeof identity.email !== 'string' || !Number.isInteger(version)) return null;
+    const { rows: [user] } = await pool.query(
+        `SELECT id, is_superadmin
+         FROM users
+         WHERE id = $1 AND lower(email) = lower($2) AND status = 'active' AND session_version = $3`,
+        [identity.id, identity.email, version],
+    );
+    return user ?? null;
 }
 
 export async function hasAccess(authUser, requirements, c) {
     const identity = authUser?.session?.user ?? authUser?.user ?? authUser?.token ?? authUser;
-    if (!identity?.id || typeof identity.email !== 'string') return false;
-    const { rows: [user] } = await pool.query(
-        `SELECT id, email, status, is_superadmin
-         FROM users
-         WHERE id = $1 AND lower(email) = lower($2)`,
-        [identity.id, identity.email],
-    );
-    if (!user || user.status !== 'active') return false;
+    const user = await findSessionUser(identity, (authUser?.token ?? identity)?.sessionVersion);
+    if (!user) return false;
     if (user.is_superadmin) return true;
 
     const hostname = c && getHostname(c);
@@ -54,13 +59,16 @@ export default function auth({ AUTH_URL, CredentialsProvider }) {
             authorize,
         })],
         callbacks: {
-            jwt({ token, user }) {
+            async jwt({ token, user }) {
                 if (user) {
                     token.id = user.id;
                     token.email = user.email;
                     token.is_superadmin = user.is_superadmin;
+                    token.sessionVersion = user.sessionVersion;
+                    return token;
                 }
-                return token;
+                // JWTs issued before versioning represent version 0.
+                return await findSessionUser(token, token.sessionVersion) ? token : null;
             },
             session({ session, token }) {
                 session.user = {
