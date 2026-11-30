@@ -49,6 +49,7 @@ export default function PartEditor({
             catalog={catalog}
             reviews={reviews}
             materialSections={materialSections}
+            pages={pages}
             onChange={(value) => onViewPropChange(name, value)}
         />;
     }

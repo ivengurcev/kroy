@@ -1,6 +1,6 @@
 import { isPlainObject, validateContent } from './pageContent.mjs';
 import { LEGAL_CONTENT_ERROR, LEGAL_DOCUMENT_PART, isDocumentText } from './legalDocuments.mjs';
-import { isPageMenuAnchor, MENU_PART, menuPages, PAGE_MENU_ANCHOR, projectMenu, validMenuItems } from './pageMenu.mjs';
+import { HEADER_MINIMAL_WIDGET, isPageMenuAnchor, MENU_PART, menuPages, PAGE_MENU_ANCHOR, projectMenu, projectMenuItems, validMenuItems } from './pageMenu.mjs';
 import { migrateHeroBlock } from './heroBlock.mjs';
 
 export const FOOTER_PART = '@kroy/footer';
@@ -43,6 +43,11 @@ export function projectPageBlock(block, menuPagesById) {
     }
     if (block.part !== '@kroy/header') return projectMenu(block, menuPagesById);
     const { navigation, ctaHref, ...props } = block.props;
+    if (block.view?.name === HEADER_MINIMAL_WIDGET) {
+        const { items, ...options } = block.view.props;
+        const resolvedItems = projectMenuItems(items, menuPagesById);
+        return { ...block, props, view: { ...block.view, props: { ...options, resolvedItems } } };
+    }
     return { ...block, props };
 }
 
@@ -89,6 +94,11 @@ export function validateDocumentContent(content, parts, widgets, options) {
         }
         if (block.part === MENU_PART && !validMenuItems(block.props.items)) {
             errors.push({ path: `content[${index}].props.items`, code: 'invalid_format', message: 'Проверьте ссылки и оставьте один пункт «Меню страницы».' });
+        }
+        if (block.part === '@kroy/header' && block.view?.name === HEADER_MINIMAL_WIDGET
+            && isPlainObject(block.view.props) && Object.hasOwn(block.view.props, 'items')
+            && !validMenuItems(block.view.props.items)) {
+            errors.push({ path: `content[${index}].view.props.items`, code: 'invalid_format', message: 'Проверьте ссылки и оставьте один пункт «Меню страницы».' });
         }
         if (block.part === LEGAL_DOCUMENT_PART
             && (Object.keys(block.props).some((key) => key !== 'content' && key !== PAGE_MENU_ANCHOR) || !isDocumentText(block.props.content))) {

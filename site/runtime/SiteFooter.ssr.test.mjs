@@ -24,9 +24,12 @@ before(async () => {
                 export { default as SiteApp } from './site/runtime/SiteApp.jsx';
                 export { default as Footer } from './site/widgets/footer/Footer.jsx';
                 export { default as Header } from './site/widgets/header/Header.jsx';
+                export { default as HeaderMinimal } from './site/widgets/header-minimal/HeaderMinimal.jsx';
+                export { default as MenuHorizontal } from './site/widgets/menu-horizontal/MenuHorizontal.jsx';
                 export { default as Document } from './site/widgets/document/Document.jsx';
                 export { default as prepareFooter } from './site/parts/footer/prepareFooter.mjs';
                 export { default as prepareHeader } from './site/parts/header/prepareHeader.mjs';
+                export { default as prepareMenu } from './site/parts/menu/prepareMenu.mjs';
                 export { default as prepareDocument } from './site/parts/document/prepareDocument.mjs';
             `, resolveDir: process.cwd() },
             outfile: outfile.pathname, bundle: true, write: false, packages: 'external',
@@ -71,13 +74,19 @@ test('every page kind gets exactly one SSR footer with global theme; browser ini
     const pageTheme = getPageTheme({ themeId: 'calm', themeMode: 'dark', overrides: {} });
     const footer = { siteName: 'Site', year: 2026, navigation: [{ label: 'About', href: '/about' }] };
     const header = (title) => ({ part: '@kroy/header', props: { title }, view: { name: '@kroy/header', props: {} } });
-    const templates = [{ before: [header('Before')], after: [header('After')] }];
+    const links = [{ type: 'page', label: 'Pricing', href: '/pricing' }, { type: 'external', label: 'External', href: 'https://example.com' }];
+    const minimal = {
+        ...header('After'), props: { title: 'After', description: 'Hidden description' },
+        view: { name: '@kroy/header-minimal', props: { actionLabel: 'Login', actionHref: '/login', resolvedItems: links } },
+    };
+    const standalone = { part: '@kroy/menu', props: { resolvedItems: links }, view: { name: '@kroy/menu-horizontal', props: {} } };
+    const templates = [{ before: [header('Before')], after: [minimal, standalone] }];
     const pages = Object.fromEntries(['/', '/about', '/news'].map((path) => [path, {
         path, content: [header('Own')], theme: pageTheme, templateIndex: path === '/about' ? undefined : 0,
     }]));
     const registry = (entry) => ({
-        parts: { '@kroy/footer': entry.prepareFooter, '@kroy/header': entry.prepareHeader },
-        widgets: { '@kroy/footer': entry.Footer, '@kroy/header': entry.Header },
+        parts: { '@kroy/footer': entry.prepareFooter, '@kroy/header': entry.prepareHeader, '@kroy/menu': entry.prepareMenu },
+        widgets: { '@kroy/footer': entry.Footer, '@kroy/header': entry.Header, '@kroy/header-minimal': entry.HeaderMinimal, '@kroy/menu-horizontal': entry.MenuHorizontal },
     });
     for (const path of ['/', '/about', '/news', '/news/entry']) {
         const props = { pages, path, theme, footer, templates,
@@ -90,11 +99,22 @@ test('every page kind gets exactly one SSR footer with global theme; browser ini
             assert.equal(dom.window.document.querySelectorAll('footer').length, 1);
             assert.equal(element.parentElement.style.getPropertyValue('--site-color-bg'), '#abcdef');
             assert.equal(element.parentElement.style.colorScheme, 'light');
-            assert.equal(element.querySelectorAll('a[href="https://oysite.ru/"]').length, 0);
-            assert.equal(dom.window.document.querySelectorAll('a[href="https://oysite.ru/"]').length, 1);
+            assert.equal(element.querySelectorAll('a[href="https://oysite.ru"]').length, 1);
+            assert.equal(dom.window.document.querySelectorAll('a[href="https://oysite.ru"]').length, 1);
             assert.equal(element.querySelector('a[href="/about"]').textContent, 'About');
-            assert.deepEqual([...dom.window.document.querySelectorAll('header')].map(({ textContent }) => textContent),
+            const headers = [...dom.window.document.querySelectorAll('header')];
+            assert.deepEqual(headers.map((element) => element.firstElementChild.firstElementChild.textContent),
                 path === '/about' ? ['Own'] : ['Before', 'Own', 'After']);
+            if (path !== '/about') {
+                const minimalHeader = headers.at(-1);
+                assert.equal(minimalHeader.querySelector('summary').getAttribute('aria-label'), 'Меню');
+                assert.equal(minimalHeader.querySelector('img'), null);
+                assert.equal(minimalHeader.querySelectorAll('a[href="/pricing"][data-site-menu-page]').length, 2);
+                assert.equal(minimalHeader.querySelectorAll('a[href="/login"]:not([data-native-navigation])').length, 2);
+                assert.equal(minimalHeader.querySelectorAll('a[href="https://example.com"][data-native-navigation]').length, 2);
+                assert.doesNotMatch(minimalHeader.textContent, /Hidden description/);
+                assert.ok(dom.window.document.querySelector('header ~ nav a[href="/pricing"][data-site-menu-page]'));
+            }
         } finally { dom.window.close(); }
     }
 });

@@ -16,6 +16,9 @@ export function defaultValue(schema) {
         case 'switch':
             return false;
 
+        case 'menu-items':
+            return [PAGE_MENU_ITEM];
+
         case 'select':
             return schema.options?.[0] ?? '';
 

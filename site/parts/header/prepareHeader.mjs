@@ -1,5 +1,7 @@
 import { contactPhoneHref } from '../../../shared/contactLinks.mjs';
 import { normalizeImageSource } from '../../../shared/imageSource.mjs';
+import { HEADER_MINIMAL_WIDGET, resolveMenuItems } from '../../../shared/pageMenu.mjs';
+import { normalizeHref } from '../../../shared/safeHref.mjs';
 
 /**
  * @kroy-title Шапка сайта
@@ -11,12 +13,22 @@ import { normalizeImageSource } from '../../../shared/imageSource.mjs';
  * @kroy logo widget=image format=media maxWidth=512
  * @param {string} [props.description] - Краткое описание
  */
-export default function prepareHeader({ props, context, contacts = {} }) {
+export default function prepareHeader({ props, view, context, contacts = {} }) {
     const text = (value) => typeof value === 'string' ? value.trim() : '';
+    const brand = { title: text(props.title) || context.siteName, logo: normalizeImageSource(props.logo) };
+    if (view?.name === HEADER_MINIMAL_WIDGET) {
+        const { resolvedItems, actionLabel, actionHref } = view.props;
+        const label = text(actionLabel);
+        const href = normalizeHref(text(actionHref), { allowContactLinks: true });
+        return {
+            ...brand,
+            items: resolveMenuItems(resolvedItems, context.pageMenu?.anchors),
+            action: label && href ? { label, href } : null,
+        };
+    }
     const { address, hours, phone } = contacts;
     return {
-        title: text(props.title) || context.siteName,
-        logo: normalizeImageSource(props.logo),
+        ...brand,
         description: text(props.description),
         address: text(address),
         hours: text(hours),

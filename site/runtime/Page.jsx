@@ -12,7 +12,7 @@ export default function Page({ content, parts, widgets = {}, contacts, catalog, 
         );
         if (!view) throw new Error(`Не выбран виджет запчасти: ${part}`);
 
-        const data = prepare({ props, record, context, contacts, catalog, reviews, materials, materialSectionId });
+        const data = prepare({ props, view, record, context, contacts, catalog, reviews, materials, materialSectionId });
         const Widget = widgets[view.name];
         if (!Widget) throw new Error(`Виджет не найден: ${view.name}`);
 

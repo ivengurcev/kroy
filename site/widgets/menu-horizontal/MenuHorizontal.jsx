@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
+import MenuLinks from '../../components/MenuLinks.jsx';
 import { useWidgetSpacing } from '../../runtime/widgetDisplay.js';
-import useActiveMenuSection from './useActiveMenuSection.js';
+import useActiveMenuSection from '../../runtime/useActiveMenuSection.js';
+import useMenuDisclosure from '../../runtime/useMenuDisclosure.js';
 import styles from './menuHorizontal.module.css';
 
 /**
@@ -13,32 +15,9 @@ import styles from './menuHorizontal.module.css';
 export default function MenuHorizontal({ data, options = {}, context }) {
     const menu = context.pageMenu;
     const nav = useRef(null);
-    const mobile = useRef(null);
-    const toggle = useRef(null);
+    const { mobile, toggle, onLinkClick } = useMenuDisclosure(data.length > 0);
     const spacing = useWidgetSpacing();
     const section = useActiveMenuSection(nav, data, menu);
-
-    useEffect(() => {
-        if (!data.length) return undefined;
-        const details = mobile.current;
-        function dismissOutside(event) {
-            if (details.open && !details.contains(event.target)) details.open = false;
-        }
-        function dismissOnEscape(event) {
-            if (event.key !== 'Escape' || !details.open || event.defaultPrevented || !toggle.current.getClientRects().length) return;
-            details.open = false;
-            if (details.contains(document.activeElement)) {
-                event.preventDefault();
-                toggle.current.focus();
-            }
-        }
-        document.addEventListener('pointerdown', dismissOutside);
-        document.addEventListener('keydown', dismissOnEscape);
-        return () => {
-            document.removeEventListener('pointerdown', dismissOutside);
-            document.removeEventListener('keydown', dismissOnEscape);
-        };
-    }, [data.length]);
 
     useEffect(() => {
         if (!options.sticky || !nav.current) return undefined;
@@ -57,30 +36,6 @@ export default function MenuHorizontal({ data, options = {}, context }) {
     }, [options.sticky, data.length]);
 
     if (!data.length) return null;
-    const activeAnchor = data.some(({ type, href }) => type === 'anchor' && href === section);
-
-    function links(className, isMobile = false) {
-        return <ul className={className}>
-            {data.map(({ type, href, label }, index) => {
-                const isPage = type === 'page';
-                const isAnchor = type === 'anchor';
-                const current = isAnchor && href === section ? 'location'
-                    : isPage && !activeAnchor && href === menu?.path ? 'page' : undefined;
-                return <li key={`${type}-${href}-${index}`}>
-                    <a href={isPage ? menu?.pageHref?.(href) ?? href : href}
-                        aria-current={current}
-                        data-native-navigation={type === 'external' || undefined}
-                        data-site-menu-page={isPage || undefined}
-                        onClick={isMobile ? (event) => {
-                            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                            if (mobile.current.contains(document.activeElement)) toggle.current.focus({ preventScroll: true });
-                            mobile.current.open = false;
-                        } : undefined}><span>{label}</span></a>
-                </li>;
-            })}
-        </ul>;
-    }
-
     return <nav ref={nav} className={styles.menu} style={spacing} aria-label="Меню">
         <details className={styles.mobile} ref={mobile}>
             <summary className={styles.toggle} ref={toggle} aria-label="Меню">
@@ -88,8 +43,8 @@ export default function MenuHorizontal({ data, options = {}, context }) {
                     <path d="M3 6h18M3 12h18M3 18h18" />
                 </svg>
             </summary>
-            {links(styles.mobileLinks, true)}
+            <MenuLinks className={styles.mobileLinks} items={data} menu={menu} section={section} onLinkClick={onLinkClick} />
         </details>
-        {links(styles.desktopLinks)}
+        <MenuLinks className={styles.desktopLinks} items={data} menu={menu} section={section} />
     </nav>;
 }
