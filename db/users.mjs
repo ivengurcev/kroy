@@ -1,7 +1,7 @@
 import { pool } from "./client.mjs";
 import { hashPassword } from "./passwords.mjs";
 
-function normalizeEmail(email) {
+export function normalizeEmail(email) {
   if (typeof email !== "string" || !email.trim()) {
     throw new Error("Email не может быть пустым");
   }

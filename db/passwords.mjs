@@ -4,8 +4,12 @@ import { promisify } from "node:util";
 const deriveKey = promisify(scrypt);
 const options = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
+export function isValidPassword(password) {
+  return typeof password === "string" && password.length > 0;
+}
+
 export async function hashPassword(password) {
-  if (typeof password !== "string" || !password) {
+  if (!isValidPassword(password)) {
     throw new Error("Пароль не может быть пустым");
   }
   const salt = randomBytes(16).toString("hex");

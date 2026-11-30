@@ -7,6 +7,7 @@ import OysiteLogo from '../components/OysiteLogo.svg';
 import theme from '../styles/AdminTheme.module.css';
 import styles from './SignInPage.module.css';
 import ValidatedForm from '../ui/ValidatedForm.jsx';
+import PasswordRecoveryForm from './PasswordRecoveryForm.jsx';
 
 function readCallbackUrl() {
     const value = new URLSearchParams(window.location.search).get('callbackUrl');
@@ -24,6 +25,7 @@ function readCallbackUrl() {
 }
 
 export default function SignInPage() {
+    const recovery = new URLSearchParams(window.location.search).get('recovery');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
@@ -81,40 +83,47 @@ export default function SignInPage() {
                 <div className={styles.logo} role="img" aria-label="Oysite">
                     <OysiteLogo aria-hidden="true" />
                 </div>
-                <p className={styles.subtitle}>Авторизуйтесь, чтобы управлять сайтом.</p>
+                {recovery === 'request' || recovery === 'reset' ? (
+                    <PasswordRecoveryForm reset={recovery === 'reset'} />
+                ) : (
+                    <>
+                        <p className={styles.subtitle}>Авторизуйтесь, чтобы управлять сайтом.</p>
 
-                <ValidatedForm className={styles.form} onSubmit={handleSubmit}>
-                    <FormField label="Email">
-                        <Input
-                            type="email"
-                            name="email"
-                            autoComplete="email"
-                            autoFocus
-                            value={email}
-                            onChange={(event) => setEmail(event.target.value)}
-                            required
-                        />
-                    </FormField>
+                        <ValidatedForm className={styles.form} onSubmit={handleSubmit}>
+                            <FormField label="Email">
+                                <Input
+                                    type="email"
+                                    name="email"
+                                    autoComplete="email"
+                                    autoFocus
+                                    value={email}
+                                    onChange={(event) => setEmail(event.target.value)}
+                                    required
+                                />
+                            </FormField>
 
-                    <FormField label="Пароль">
-                        <Input
-                            type="password"
-                            name="password"
-                            autoComplete="current-password"
-                            value={password}
-                            onChange={(event) => setPassword(event.target.value)}
-                            required
-                        />
-                    </FormField>
+                            <FormField label="Пароль">
+                                <Input
+                                    type="password"
+                                    name="password"
+                                    autoComplete="current-password"
+                                    value={password}
+                                    onChange={(event) => setPassword(event.target.value)}
+                                    required
+                                />
+                            </FormField>
 
-                    {error && (
-                        <p className={styles.error} role="alert">{error}</p>
-                    )}
+                            {error && (
+                                <p className={styles.error} role="alert">{error}</p>
+                            )}
 
-                    <Button className={styles.submit} variant="primary" type="submit" disabled={pending}>
-                        {pending ? 'Входим…' : 'Войти'}
-                    </Button>
-                </ValidatedForm>
+                            <Button className={styles.submit} variant="primary" type="submit" disabled={pending}>
+                                {pending ? 'Входим…' : 'Войти'}
+                            </Button>
+                            <a className={styles.link} href="/auth/signin?recovery=request">Забыли пароль?</a>
+                        </ValidatedForm>
+                    </>
+                )}
             </Card>
         </main>
     );

@@ -49,6 +49,7 @@ admin/api/public/static/uploads. Это не полный список инфр�
 | `/admin/seo` | Общие SEO-настройки сайта |
 | `/admin/preview?path=...` | Сохранённый сайт до публикации |
 | `/auth/signin`, `/auth/signout` | Вход и выход Auth.js |
+| `/auth/signin?recovery=request`, `/auth/signin?recovery=reset` | Запрос ссылки и установка нового пароля |
 
 ## Приватный API
 
@@ -131,6 +132,8 @@ JSON, сервер сохраняет его в единственном бло�
 
 | Метод и полный URL | Назначение |
 |---|---|
+| `POST /api/password-reset/request` | JSON `{ email }`, общий ответ `202` для существующих и неизвестных адресов |
+| `POST /api/password-reset` | JSON `{ token, password }`, `200` после сброса или `400` для недействительной ссылки |
 | `GET /api/media/:mediaId` | Медиа текущего сайта; документы скачиваются как `attachment` с исходным именем |
 | `POST /api/reviews` | Отправка отзыва в pending; JSON или multipart с фото |
 | `GET /api/payments/status` | Готовность оплаты без раскрытия настроек |

@@ -395,6 +395,8 @@ CREATE TABLE public.users (
     is_superadmin boolean DEFAULT false NOT NULL,
     status text DEFAULT 'active'::text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    password_reset_token_hash text,
+    password_reset_expires_at timestamp with time zone,
     CONSTRAINT users_status_check CHECK ((status = ANY (ARRAY['active'::text, 'blocked'::text])))
 );
 
@@ -800,6 +802,13 @@ CREATE UNIQUE INDEX users_email_lower_idx ON public.users USING btree (lower(ema
 
 
 --
+-- Name: users_password_reset_token_hash_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX users_password_reset_token_hash_idx ON public.users USING btree (password_reset_token_hash) WHERE (password_reset_token_hash IS NOT NULL);
+
+
+--
 -- Name: document_media document_media_site_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1072,4 +1081,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('202611270001'),
     ('202611270002'),
     ('202611290001'),
-    ('202611300001');
+    ('202611300001'),
+    ('202611300002');

@@ -59,3 +59,10 @@
 .submit {
     width: 100%;
 }
+
+.link {
+    justify-self: center;
+    color: var(--color-primary);
+    text-align: center;
+    text-decoration: underline;
+}
