@@ -1,7 +1,7 @@
 # Managed by Ansible. TLS is intentionally configured separately.
 server {
     listen 80;
-    server_name {% for domain in proxy_domains %}{{ domain }} {% endfor %};
+    server_name {{ proxy_domains | unique | join(' ') }};
 
     {% if tls_enabled %}return 301 https://$host$request_uri;{% else %}
 
@@ -18,7 +18,7 @@ server {
 {% if tls_enabled %}
 server {
     listen 443 ssl;
-    server_name {% for domain in proxy_domains %}{{ domain }} {% endfor %};
+    server_name {{ proxy_domains | unique | join(' ') }};
     ssl_certificate /etc/letsencrypt/live/oysite.ru/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/oysite.ru/privkey.pem;
 
