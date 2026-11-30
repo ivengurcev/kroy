@@ -21,6 +21,13 @@
     border-radius: var(--site-radius-lg);
 }
 
+.fadeEdges {
+    --edge-fade: 10%;
+    --edge-stops: transparent, black var(--edge-fade) calc(100% - var(--edge-fade)), transparent;
+    mask-image: linear-gradient(to right, var(--edge-stops)), linear-gradient(to bottom, var(--edge-stops));
+    mask-composite: intersect;
+}
+
 .link {
     display: block;
 }

@@ -9,9 +9,11 @@ import styles from './imageWidget.module.css';
  * @kroy-contract image
  * @param {'narrow'|'container'|'full'} [props.width=container] - Ширина
  * @param {boolean} [props.rounded=false] - Скруглённые углы
+ * @param {boolean} [props.fadeEdges=false] - Плавные края
  * @param {string} [props.href] - Ссылка
  * @kroy width optionLabels="narrow:Узкая,container:По контейнеру,full:Во всю ширину"
  * @kroy rounded widget=switch
+ * @kroy fadeEdges widget=switch
  */
 export default function ImageWidget({ data, options = {} }) {
     const { image, alt, caption } = data;
@@ -19,7 +21,10 @@ export default function ImageWidget({ data, options = {} }) {
 
     const width = ['narrow', 'full'].includes(options.width) ? options.width : 'container';
     const href = normalizeHref(typeof options.href === 'string' ? options.href.trim() : '', { allowContactLinks: true });
-    const picture = <Image src={image} alt={alt} className={options.rounded === true ? `${styles.image} ${styles.rounded}` : styles.image} />;
+    const imageClasses = [styles.image];
+    if (options.rounded === true) imageClasses.push(styles.rounded);
+    if (options.fadeEdges === true) imageClasses.push(styles.fadeEdges);
+    const picture = <Image src={image} alt={alt} className={imageClasses.join(' ')} />;
 
     return (
         <Section>

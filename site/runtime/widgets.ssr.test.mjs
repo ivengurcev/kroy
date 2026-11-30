@@ -400,7 +400,7 @@ test('image part exposes uncropped upload and renders the figure consistently ac
     assert.equal(metadata.fields.image.format, 'media');
     assert.equal(metadata.fields.image.crop, false);
     const item = createPart(name, metadata, { [name]: widget }, settings[name]);
-    assert.deepEqual(item.view.props, { width: 'container', rounded: false, href: '' });
+    assert.deepEqual(item.view.props, { width: 'container', rounded: false, fadeEdges: false, href: '' });
     const pageFor = (props, options) => ({
         path: '/', content: [{ part: name, props, view: { name, props: options } }],
     });
@@ -419,6 +419,9 @@ test('image part exposes uncropped upload and renders the figure consistently ac
     assert.doesNotMatch(plain, /figcaption|rounded|javascript:|imageWidget_link/);
     const linked = render(server, pageFor({ image: '/photo.svg', caption: 'Image details' }, { href: '#details' }));
     assert.match(linked, /href="#details" aria-label="Image details"/);
+    const faded = render(server, pageFor(settings[name], { rounded: true, fadeEdges: true }));
+    assert.match(faded, /<img[^>]*class="[^"]*rounded [^"]*fadeEdges"\/><figcaption class="imageWidget_caption">/);
+    assert.doesNotMatch(plain, /fadeEdges/);
     for (const image of [undefined, '', { src: 'javascript:alert(1)' }]) {
         assert.doesNotMatch(render(server, pageFor({ image, caption: 'Orphan caption' }, {})), /<section|<figure|Orphan caption/);
     }
