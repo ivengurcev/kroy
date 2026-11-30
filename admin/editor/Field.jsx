@@ -54,6 +54,7 @@ export default function Field({ name, schema, value, placeholder, onChange, cata
                 label={label}
                 value={value}
                 aspectRatio={schema.aspectRatio}
+                allowCrop={schema.crop}
                 maxWidth={schema.maxWidth}
                 format={schema.format}
                 onChange={onChange}

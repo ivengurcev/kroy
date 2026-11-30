@@ -1,0 +1,5 @@
+{
+    "private": true,
+    "name": "@kroy/image",
+    "main": "ImageWidget.jsx"
+}

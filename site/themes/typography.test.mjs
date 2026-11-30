@@ -95,7 +95,7 @@ test('public root bundles for SSR and keeps base overrides in the initial system
         format: 'esm',
         platform: 'node',
         jsx: 'automatic',
-        loader: { '.ttf': 'file' },
+        loader: { '.ttf': 'file', '.woff2': 'file' },
     });
     const output = result.outputFiles.find((file) => file.path.endsWith('.js'));
     const { render } = await import(`data:text/javascript;base64,${Buffer.from(output.text).toString('base64')}`);

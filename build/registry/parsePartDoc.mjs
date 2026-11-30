@@ -181,6 +181,13 @@ function applyKroy(field, settings) {
                 field.format = value;
                 break;
 
+            case 'crop':
+                if (field.type !== 'image' || value !== 'false') {
+                    throw new Error('crop=false поддерживается только для изображения');
+                }
+                field.crop = false;
+                break;
+
             case 'aspectRatio': {
                 const match = value.match(/^(\d+):(\d+)$/);
 

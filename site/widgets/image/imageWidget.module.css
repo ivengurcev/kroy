@@ -1,0 +1,40 @@
+.figure {
+    inline-size: min(var(--site-container-max), calc(100% - var(--site-page-gutter) * 2));
+    margin: 0 auto;
+}
+
+.figure[data-width='narrow'] {
+    max-inline-size: 48rem;
+}
+
+.figure[data-width='full'] {
+    inline-size: 100%;
+}
+
+.image {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+}
+
+.rounded {
+    border-radius: var(--site-radius-lg);
+}
+
+.link {
+    display: block;
+}
+
+.link:focus-visible {
+    outline: var(--site-line-width-2) solid var(--site-color-accent);
+    outline-offset: calc(-1 * var(--site-line-width-2));
+}
+
+.caption {
+    max-inline-size: min(65ch, calc(100% - var(--site-space-4) * 2));
+    margin: var(--site-space-3) auto 0;
+    color: var(--site-color-text-secondary);
+    font-size: var(--site-font-size-small);
+    text-align: center;
+    overflow-wrap: anywhere;
+}

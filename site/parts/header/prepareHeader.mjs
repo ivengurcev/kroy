@@ -15,20 +15,23 @@ import { normalizeHref } from '../../../shared/safeHref.mjs';
  */
 export default function prepareHeader({ props, view, context, contacts = {} }) {
     const text = (value) => typeof value === 'string' ? value.trim() : '';
-    const brand = { title: text(props.title) || context.siteName, logo: normalizeImageSource(props.logo) };
+    const title = text(props.title);
+    const logo = normalizeImageSource(props.logo);
     if (view?.name === HEADER_MINIMAL_WIDGET) {
         const { resolvedItems, actionLabel, actionHref } = view.props;
         const label = text(actionLabel);
         const href = normalizeHref(text(actionHref), { allowContactLinks: true });
         return {
-            ...brand,
+            title,
+            logo,
             items: resolveMenuItems(resolvedItems, context.pageMenu?.anchors),
             action: label && href ? { label, href } : null,
         };
     }
     const { address, hours, phone } = contacts;
     return {
-        ...brand,
+        title: title || context.siteName,
+        logo,
         description: text(props.description),
         address: text(address),
         hours: text(hours),

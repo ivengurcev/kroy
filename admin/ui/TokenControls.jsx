@@ -20,6 +20,7 @@ export const FONT_OPTIONS = [
     'Oswald, Arial, sans-serif',
     '"Roboto Condensed", Arial, sans-serif',
     'Caveat, cursive',
+    'Manrope, Arial, sans-serif',
 ];
 
 function hexColor(value) {

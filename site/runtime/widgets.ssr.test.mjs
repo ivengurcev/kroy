@@ -41,7 +41,7 @@ before(async () => {
         const result = await build({
             stdin: { contents, resolveDir: fileURLToPath(new URL('../../', import.meta.url)) },
             outfile, bundle: true, write: false, packages: 'external', platform, format: 'esm', jsx: 'automatic',
-            loader: { '.module.css': 'local-css', '.png': 'dataurl', '.ttf': 'dataurl' },
+            loader: { '.module.css': 'local-css', '.png': 'dataurl', '.ttf': 'dataurl', '.woff2': 'dataurl' },
             plugins: [createSiteSvgPlugin({ root: fileURLToPath(new URL('../../', import.meta.url)) })],
         });
         await writeFile(outfile, result.outputFiles.find(({ path }) => path.endsWith('.mjs')).contents);
@@ -63,6 +63,7 @@ const settings = {
     '@kroy/material': {},
     '@kroy/material-list': { sectionId: 'section' },
     '@kroy/hero': { title: 'Hero heading', photo: '/hero.webp', description: 'Hero caption' },
+    '@kroy/image': { image: { src: '/photo.webp', mimeType: 'image/webp' }, alt: 'Photo', caption: 'Photo caption' },
     '@kroy/links': { title: 'Links heading' },
     '@kroy/contacts': { title: 'Contacts heading', zoom: 14 },
     '@kroy/services': { title: 'Services heading', categories: [{ title: 'Category', items: [{ name: 'Service name', price: '1000' }] }] },
@@ -80,6 +81,7 @@ const expected = {
     '@kroy/material': /Material body/,
     '@kroy/material-list': /List material/,
     '@kroy/hero': /Hero caption/,
+    '@kroy/image': /Photo caption/,
     '@kroy/links': /href="\/social"/,
     '@kroy/contacts': /tel:\+79999999999/,
     '@kroy/services': /Service name/,
@@ -386,6 +388,41 @@ test('reviews slider with reviews preserves slides, navigation and optional subm
 });
 
 const listContent = [{ part: '@kroy/material-list', props: { sectionId: 'section' }, view: { name: '@kroy/material-cards', props: {} } }];
+
+test('image part exposes uncropped upload and renders the figure consistently across SSR and client', () => {
+    const name = '@kroy/image';
+    const metadata = definitions.find((definition) => definition.name === name);
+    const widget = widgetDefinitions.find((definition) => definition.name === name);
+    assert.equal(metadata.title, 'Изображение');
+    assert.equal(metadata.defaultWidget, name);
+    assert.equal(metadata.contract, widget.contract);
+    assert.equal(metadata.fields.image.type, 'image');
+    assert.equal(metadata.fields.image.format, 'media');
+    assert.equal(metadata.fields.image.crop, false);
+    const item = createPart(name, metadata, { [name]: widget }, settings[name]);
+    assert.deepEqual(item.view.props, { width: 'container', rounded: false, href: '' });
+    const pageFor = (props, options) => ({
+        path: '/', content: [{ part: name, props, view: { name, props: options } }],
+    });
+
+    for (const width of [undefined, 'unknown', 'narrow', 'container', 'full']) {
+        const page = pageFor(settings[name], { width, href: ' /details ', rounded: true, spacingTop: 'none' });
+        const html = render(server, page);
+        assert.ok(html.includes(`data-width="${!width || width === 'unknown' ? 'container' : width}"`));
+        assert.match(html, /padding-top:0/);
+        assert.match(html, /href="\/details"><img src="\/photo\.webp" alt="Photo" class="[^"]*rounded"\/><\/a><figcaption[^>]*>Photo caption<\/figcaption>/);
+        assert.equal(render(client, JSON.parse(serializePagePayload(page))), html);
+    }
+
+    const plain = render(server, pageFor({ image: '/photo.svg', caption: '  ' }, { href: 'javascript:alert(1)' }));
+    assert.match(plain, /<img src="\/photo\.svg" alt=""/);
+    assert.doesNotMatch(plain, /figcaption|rounded|javascript:|imageWidget_link/);
+    const linked = render(server, pageFor({ image: '/photo.svg', caption: 'Image details' }, { href: '#details' }));
+    assert.match(linked, /href="#details" aria-label="Image details"/);
+    for (const image of [undefined, '', { src: 'javascript:alert(1)' }]) {
+        assert.doesNotMatch(render(server, pageFor({ image, caption: 'Orphan caption' }, {})), /<section|<figure|Orphan caption/);
+    }
+});
 
 test('spacing applies to existing roots of all widgets, stays local, and matches serialized client markup', () => {
     for (const widget of widgetDefinitions) {

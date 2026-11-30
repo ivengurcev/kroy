@@ -39,7 +39,7 @@ before(async () => {
     const result = await build({
         stdin: { contents, resolveDir: fileURLToPath(new URL('../../', import.meta.url)) },
         outfile, bundle: true, write: false, packages: 'external', platform: 'node', format: 'esm',
-        jsx: 'automatic', loader: { '.module.css': 'local-css', '.png': 'dataurl', '.ttf': 'dataurl' },
+        jsx: 'automatic', loader: { '.module.css': 'local-css', '.png': 'dataurl', '.ttf': 'dataurl', '.woff2': 'dataurl' },
     });
     await writeFile(outfile, result.outputFiles.find(({ path }) => path === outfile).contents);
     server = await import(pathToFileURL(outfile).href);

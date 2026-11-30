@@ -24,7 +24,7 @@ function clamp(value, minimum, maximum) {
     return Math.min(maximum, Math.max(minimum, value));
 }
 
-export default function ImageField({ label, value, aspectRatio, maxWidth, format, onChange, name }) {
+export default function ImageField({ label, value, aspectRatio, maxWidth, format, onChange, name, allowCrop = true }) {
     const [status, setStatus] = useState('idle');
     const [crop, setCrop] = useState(null);
     const [zoom, setZoom] = useState(1);
@@ -80,7 +80,7 @@ export default function ImageField({ label, value, aspectRatio, maxWidth, format
 
         if (!file || status === 'uploading') return;
 
-        if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)) {
+        if (!allowCrop || file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)) {
             setStatus('uploading');
             try {
                 await uploadFile(file, file.name);

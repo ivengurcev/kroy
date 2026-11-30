@@ -33,7 +33,7 @@ before(async () => {
                 export { default as prepareDocument } from './site/parts/document/prepareDocument.mjs';
             `, resolveDir: process.cwd() },
             outfile: outfile.pathname, bundle: true, write: false, packages: 'external',
-            platform, format: 'esm', jsx: 'automatic', loader: { '.module.css': 'local-css', '.ttf': 'dataurl' },
+            platform, format: 'esm', jsx: 'automatic', loader: { '.module.css': 'local-css', '.ttf': 'dataurl', '.woff2': 'dataurl' },
         });
         await writeFile(outfile, result.outputFiles.find(({ path }) => path.endsWith('.mjs')).contents);
         const module = await import(outfile.href);

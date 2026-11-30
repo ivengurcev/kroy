@@ -41,7 +41,7 @@ before(async () => {
             resolveDir: fileURLToPath(new URL('../../', import.meta.url)),
         },
         outfile: compiledPath, bundle: true, write: false, packages: 'external', platform: 'node', format: 'esm', jsx: 'automatic',
-            loader: { '.module.css': 'local-css', '.ttf': 'dataurl' },
+            loader: { '.module.css': 'local-css', '.ttf': 'dataurl', '.woff2': 'dataurl' },
         plugins: [{ name: 'svg', setup(builder) {
             builder.onLoad({ filter: /\.svg$/ }, async ({ path }) => ({
                 contents: await transform(await readFile(path, 'utf8'), { plugins: ['@svgr/plugin-jsx'] }), loader: 'jsx',
