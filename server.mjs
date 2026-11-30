@@ -24,6 +24,7 @@ import { getSiteOrders, getSiteOrder, postCompleteOrder, getPublicOrderStatus, p
 import { deleteSiteReview, getSiteReviews, patchSiteReview, postReview, postSiteReview } from './server/api/reviews.mjs';
 import { deleteSiteMaterial, getSiteMaterial, getSiteMaterials, patchSiteMaterial, postSiteMaterial } from './server/api/materials.mjs';
 import { deleteSiteMaterialSection, getSiteMaterialSections, patchSiteMaterialSection, postSiteMaterialSection } from './server/api/materialSections.mjs';
+import { startOrderNotifications } from './server/notifications/orders.mjs';
 
 await createApp({
     auth,
@@ -405,3 +406,5 @@ await createApp({
         ],
     ].map(([path, options, handler]) => [path, options, withApiDiagnostics(handler, path)]),
 });
+
+if (process.argv.includes('--serve')) startOrderNotifications();

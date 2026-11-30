@@ -12,6 +12,7 @@ console.log(`Kroy — команды проекта
   bun run vyaz:build                 Собрать административное приложение Vyaz (production)
   bun run vyaz:serve                 Запустить Vyaz на порту 3000 (production)
   bun run parts:generate             Обновить реестр запчастей из JSDoc
+  bun run mail:test <email>          Отправить тестовое письмо через SMTP
 
 База данных
   bun run db                         Применить миграции PostgreSQL через dbmate

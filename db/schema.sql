@@ -147,6 +147,7 @@ CREATE TABLE public.order_notifications (
     payload jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     sent_at timestamp with time zone,
+    next_attempt_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT order_notifications_event_check CHECK ((event = 'order.paid'::text))
 );
 
@@ -708,6 +709,13 @@ CREATE INDEX order_items_order_idx ON public.order_items USING btree (order_id, 
 
 
 --
+-- Name: order_notifications_pending_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX order_notifications_pending_idx ON public.order_notifications USING btree (next_attempt_at, created_at, id) WHERE ((sent_at IS NULL) AND ((payload ->> 'to'::text) IS NOT NULL));
+
+
+--
 -- Name: orders_site_created_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1063,4 +1071,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('202611260001'),
     ('202611270001'),
     ('202611270002'),
-    ('202611290001');
+    ('202611290001'),
+    ('202611300001');

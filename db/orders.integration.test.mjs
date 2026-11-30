@@ -101,24 +101,6 @@ test('orders: snapshot, tenant isolation, verified webhook, concurrent retries, 
         const publicResult = await getPublicOrder(siteA, order.token);
         assert.doesNotMatch(JSON.stringify(publicResult), /buyer@|79991234567|Примечание/);
 
-        let deliveries = 0;
-        setOrderNotificationTransport(async () => { throw new Error('Test transport outage'); });
-        await dispatchOrderNotifications();
-        assert.equal((await getOrder(siteA, order.id)).paymentStatus, 'paid');
-        setOrderNotificationTransport(async (message) => {
-            deliveries += 1;
-            assert.equal(message.to, 'explicit@example.test');
-            assert.ok(message.idempotencyKey);
-            assert.match(message.text, /Онлайн-консультация/);
-            assert.match(message.text, /2000.00 RUB/);
-            assert.match(message.text, /buyer@example.test/);
-            assert.match(message.text, /admin\/orders\?order=/);
-        });
-        await dispatchOrderNotifications();
-        await dispatchOrderNotifications();
-        assert.equal(deliveries, 1);
-        setOrderNotificationTransport(null);
-
         const second = await createOrder(siteA, product.id, integration, 'https://a.example.test');
         const duplicate = { ...data, order_num: second.id, sum: '3000.00' };
         assert.equal((await postProdamusWebhook(context(siteA, duplicate, signProdamusRequest(duplicate, settings.secretKey)))).status, 409);
@@ -127,6 +109,7 @@ test('orders: snapshot, tenant isolation, verified webhook, concurrent retries, 
         assert.equal((await postProdamusWebhook(context(siteA, canceled, signProdamusRequest(canceled, settings.secretKey)))).status, 200);
         assert.equal((await getOrder(siteA, second.id)).payments[0].status, 'failed');
         assert.equal((await getOrder(siteA, second.id)).payments[0].externalId, null);
+        assert.equal(await completeOrder(siteA, second.id), false);
         const retrySuccess = { ...duplicate, order_id: '80003', payment_status: 'success' };
         assert.equal((await postProdamusWebhook(context(siteA, retrySuccess, signProdamusRequest(retrySuccess, settings.secretKey)))).status, 200);
         const lateFailure = { ...canceled, payment_status: 'order_denied' };
@@ -136,9 +119,41 @@ test('orders: snapshot, tenant isolation, verified webhook, concurrent retries, 
         assert.equal(retriedOrder.payments[0].externalId, '80003');
         assert.equal(retriedOrder.payments[0].status, 'succeeded');
         assert.equal((await pool.query("SELECT count(*)::int AS count FROM order_notifications WHERE order_id = $1", [second.id])).rows[0].count, 1);
-        assert.equal(await completeOrder(siteA, second.id), false);
+        const notificationIds = [order.id, second.id];
+        const { rows: notifications } = await pool.query(`SELECT id, order_id FROM order_notifications
+            WHERE order_id = ANY($1::uuid[])`, [notificationIds]);
+        const firstKey = notifications.find((row) => row.order_id === order.id).id;
+        const secondKey = notifications.find((row) => row.order_id === second.id).id;
+        const attempts = [];
+        setOrderNotificationTransport(async (message) => {
+            attempts.push(message);
+            if (message.idempotencyKey === secondKey) throw new Error('Test transport outage');
+        });
+        await Promise.all([dispatchOrderNotifications(), dispatchOrderNotifications()]);
+        assert.deepEqual(attempts.map((message) => message.idempotencyKey), [firstKey, secondKey]);
+        assert.equal(attempts[0].to, 'explicit@example.test');
+        assert.match(attempts[0].text, /Онлайн-консультация/);
+        assert.match(attempts[0].text, /2000.00 RUB/);
+        assert.match(attempts[0].text, /buyer@example.test/);
+        assert.match(attempts[0].text, /admin\/orders\?order=/);
+
+        const { rows: [failed] } = await pool.query(`SELECT sent_at, next_attempt_at > now() AS delayed
+            FROM order_notifications WHERE id = $1`, [secondKey]);
+        assert.deepEqual(failed, { sent_at: null, delayed: true });
+        setOrderNotificationTransport(async (message) => { attempts.push(message); });
+        await dispatchOrderNotifications();
+        assert.equal(attempts.length, 2);
+        // Make the persisted retry due without waiting for the delay.
+        await pool.query(`UPDATE order_notifications SET next_attempt_at = now() WHERE id = $1`, [secondKey]);
+        await dispatchOrderNotifications();
+        await dispatchOrderNotifications();
+        assert.deepEqual(attempts.map((message) => message.idempotencyKey), [firstKey, secondKey, secondKey]);
+        assert.equal((await pool.query(`SELECT count(*)::int AS count FROM order_notifications
+            WHERE order_id = ANY($1::uuid[]) AND sent_at IS NOT NULL`, [notificationIds])).rows[0].count, 2);
+        setOrderNotificationTransport(null);
+
         const testOrder = await createOrder(siteA, product.id, { ...integration, settings: { ...settings, testMode: true } }, 'https://a.example.test');
-        const demo = { ...duplicate, order_num: testOrder.id, order_id: '80003', _param_oysite_test: '1', demo_mode: '1' };
+        const demo = { ...duplicate, order_num: testOrder.id, order_id: '80004', _param_oysite_test: '1', demo_mode: '1' };
         assert.equal((await postProdamusWebhook(context(siteA, demo, signProdamusRequest(demo, `${settings.secretKey}demo`)))).status, 200);
         assert.equal((await getOrder(siteA, testOrder.id)).isTest, true);
         assert.equal((await getOrder(siteA, testOrder.id)).paymentStatus, 'paid');
