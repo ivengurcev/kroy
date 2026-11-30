@@ -24,6 +24,7 @@
     "db:rollback": "bun scripts/dbRollback.mjs",
     "db:seed": "bun db/seed.mjs",
     "user:create": "bun scripts/createUser.mjs",
+    "user:list": "bun scripts/listUsers.mjs",
     "mail:test": "bun scripts/sendTestEmail.mjs",
     "parts:generate": "bun scripts/discoverParts.mjs",
     "dev": "bun scripts/devCompose.mjs up",

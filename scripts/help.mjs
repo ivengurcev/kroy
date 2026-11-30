@@ -20,6 +20,7 @@ console.log(`Kroy — команды проекта
   bun run db:status                  Показать состояние миграций
   bun run db:rollback                Откатить последнюю миграцию (с подтверждением)
   bun run db:seed                    Заполнить локальную базу тестовыми данными (с подтверждением)
+  bun run user:list                  Показать пользователей и их роли на сайтах
 
 Сайты
   bun run site:create vet vet.example.test "Семейный ветеринар"
