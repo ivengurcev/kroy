@@ -11,6 +11,8 @@ import createSiteSvgPlugin from '../../build/site/siteSvgPlugin.mjs';
 import { createMaterialListData } from './materialListData.mjs';
 import { createClientPageRegistry, serializePagePayload } from '../../build/site/sitePageData.mjs';
 import { getThemeTokens, getPageTheme } from '../themes/themeRegistry.mjs';
+import { projectPageLayouts } from '../../shared/pageTemplates.mjs';
+import { changePartView, createPart } from '../../shared/partModel.js';
 
 const outputs = [];
 let server;
@@ -101,13 +103,19 @@ function render(module, page) {
 // Assertions about a widget must not count the mandatory global footer.
 const widgetMarkup = (html) => html.split('<footer')[0];
 
+function projectHeroPage(page) {
+    const layout = { id: 'main', isMain: true, content: [], slotIndex: 0 };
+    return projectPageLayouts([page], null, [layout], []).pages[0];
+}
+
 test('all default widgets preserve visible content and CSS Modules with identical server/client initial markup', () => {
     for (const definition of definitions) {
-        const page = {
+        let page = {
             path: '/', title: 'Page', record, context: { params: { entry: 'material' } },
             materials: definition.name === '@kroy/material-list' ? { section: createMaterialListData([{ slug: 'list-material', title: 'List material', status: 'published' }], null) } : undefined,
             content: [{ part: definition.name, props: settings[definition.name], view: { name: definition.defaultWidget, props: {} } }],
         };
+        if (definition.name === '@kroy/hero') page = projectHeroPage(page);
         const html = render(server, page);
         assert.match(html, expected[definition.name]);
         if (definition.name === '@kroy/comparison') {
@@ -207,11 +215,12 @@ test('all default widgets preserve visible content and CSS Modules with identica
                 ] },
                 view: { name: '@kroy/hero-editorial', props: {} },
             }] };
-            const editorial = render(server, editorialPage);
+            const projected = projectHeroPage(editorialPage);
+            const editorial = render(server, projected);
             assert.match(editorial, /mask-image:url\(&quot;\/api\/media\/hero-vector&quot;\)/);
             assert.match(editorial, /<img[^>]*src="\/hero-icon.webp"/);
             assert.doesNotMatch(editorial, /src="leaf"/);
-            assert.equal(render(client, editorialPage), editorial);
+            assert.equal(render(client, projected), editorial);
         }
         if (definition.name === '@kroy/cards') {
             for (const count of [1, 4, 8]) {
@@ -283,7 +292,8 @@ test('richtext fields keep formatting across all approved widgets, SSR/client an
         ['@kroy/comparison', '@kroy/comparison-rows', { rows: [{ title: 'Category', description: rich, note: rich, examples: rich }] }],
         ['@kroy/comparison', '@kroy/comparison-rows', { rows: [{ examples: rich }] }],
     ]) for (const base of [16, 18, 20]) {
-        const page = { path: '/', title: 'Page', content: [{ part, props, view: { name: widget, props: {} } }] };
+        const draft = { path: '/', title: 'Page', content: [{ part, props, view: { name: widget, props: {} } }] };
+        const page = part === '@kroy/hero' ? projectHeroPage(draft) : draft;
         const input = { path: '/', tokens: { '--site-font-size-base': `${base}px` } };
         const renderPage = (module, initialPage) => renderToString(createElement(module.SiteApp, { ...input, initialPage, pages: {}, parts: module.parts, widgets: module.widgets }));
         const html = renderPage(server, page);
@@ -398,22 +408,73 @@ test('spacing applies to existing roots of all widgets, stays local, and matches
     }
 });
 
-test('both Hero schemas expose height modes, preserve legacy normal height and ignore it in other modes', () => {
-    for (const name of ['@kroy/hero', '@kroy/hero-editorial']) {
+test('Hero schemas expose height modes and preserve saved content across editing and rendering', () => {
+    const part = '@kroy/hero';
+    const metadata = definitions.find(({ name }) => name === part);
+    const widgets = Object.fromEntries(widgetDefinitions.map((widget) => [widget.name, widget]));
+    assert.deepEqual(Object.keys(metadata.fields), ['eyebrow', 'title', 'subtitle', 'lead']);
+    for (const name of [part, '@kroy/hero-editorial', '@kroy/hero-text']) {
         const fields = widgetDefinitions.find((widget) => widget.name === name).fields;
         assert.equal(fields.minHeight, undefined);
         assert.deepEqual(fields.heightMode.options, ['compact', 'normal', 'spacious']);
         assert.equal(fields.heightMode.default, 'normal');
         for (const heightMode of [undefined, 'normal', 'compact', 'spacious']) {
-            const page = { path: '/', content: [{
-                part: '@kroy/hero', props: { title: 'Long title '.repeat(100), photo: '/hero.webp', description: 'Long description '.repeat(100) },
+            const block = {
+                part, props: {
+                    title: 'Long title '.repeat(100), photo: '/hero.webp', captionTitle: 'Caption',
+                    description: 'Long description', features: [{ icon: '/hero.svg', text: 'Feature' }],
+                    primaryLabel: 'Discuss', primaryHref: '#contacts', secondaryLabel: 'Learn', secondaryHref: '/features',
+                },
                 view: { name, props: { heightMode, minHeight: 900 } },
-            }] };
+            };
+            const page = projectHeroPage({ path: '/', content: [block] });
+            const saved = page.content[0];
+            const item = createPart(part, metadata, widgets, block.props, block.view);
+            assert.deepEqual(saved.props, { title: block.props.title });
+            const { legacyHeroOptions, ...options } = item.view.props;
+            assert.deepEqual(options, { ...createPart(part, metadata, widgets, {}, { name, props: {} }).view.props, ...saved.view.props });
+            assert.ok(legacyHeroOptions);
+            assert.equal(saved.view.props.legacyHeroOptions, undefined);
             const html = render(server, page);
             assert.match(html, new RegExp(`data-height-mode="${heightMode ?? 'normal'}"`));
             assert.equal(html.includes('--hero-min-height:900px'), !heightMode || heightMode === 'normal');
             assert.equal(render(client, JSON.parse(serializePagePayload(page))), html);
             assert.ok(html.includes('Long title '.repeat(100).trim()));
+            if (name !== '@kroy/hero-text') {
+                assert.match(html, /\/hero\.webp/);
+                assert.match(html, /Caption.*Long description/);
+                assert.equal(html.includes('Feature'), name === '@kroy/hero-editorial');
+                const switched = changePartView(item, '@kroy/hero-text', metadata, widgets);
+                assert.deepEqual(switched.view.props.actions, [
+                    { label: 'Discuss', href: '#contacts', variant: 'primary' },
+                    { label: 'Learn', href: '/features', variant: 'secondary' },
+                ]);
+            } else {
+                assert.deepEqual(fields.actions.fields.variant.options, ['primary', 'secondary']);
+                assert.match(html, /heroText_primary" href="#contacts".*>Discuss<\/a>.*heroText_secondary" href="\/features".*>Learn<\/a>/);
+                const switched = changePartView(item, '@kroy/hero-editorial', metadata, widgets);
+                assert.equal(switched.view.props.photo, block.props.photo);
+                assert.deepEqual(switched.view.props.features, block.props.features);
+                const actions = [
+                    ...saved.view.props.actions.toReversed(),
+                    { label: 'Incomplete' },
+                    { label: 'Invalid', href: '//example.com' },
+                    { label: 'Third', href: '/third' },
+                    { label: 'Write', href: 'mailto:team@example.com' },
+                    { label: 'Call', href: 'tel:+79999999999' },
+                    { label: 'External', href: 'https://example.com' },
+                ];
+                const reorder = projectHeroPage({ path: '/', content: [{ ...block, view: { name, props: { actions } } }] });
+                const reorderedHtml = render(server, reorder);
+                assert.match(reorderedHtml, />Learn<\/a>.*>Discuss<\/a>.*heroText_primary" href="\/third".*>Third<\/a>/);
+                assert.match(reorderedHtml, /href="mailto:team@example\.com">Write<\/a>/);
+                assert.match(reorderedHtml, /href="tel:\+79999999999">Call<\/a>/);
+                assert.match(reorderedHtml, /href="https:\/\/example\.com">External<\/a>/);
+                assert.doesNotMatch(reorderedHtml, /Incomplete|Invalid|data-native-navigation/);
+                assert.doesNotMatch(render(server, projectHeroPage({ path: '/', content: [
+                    { ...block, view: { name, props: { actions: [] } } },
+                ] })), /heroText_actions/);
+            }
         }
     }
 });

@@ -23,9 +23,8 @@ const testPageContent = [
     part: "@kroy/hero",
     props: {
       title: "Тестовый сайт",
-      description: "Отдельный сайт для проверки локальной мультисайтовости",
     },
-    view: { name: "@kroy/hero", props: {} }
+    view: { name: "@kroy/hero", props: { description: "Отдельный сайт для проверки локальной мультисайтовости" } }
   }
 ];
 

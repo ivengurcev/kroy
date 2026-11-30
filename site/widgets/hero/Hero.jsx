@@ -3,6 +3,7 @@ import Section from '../../runtime/Section.jsx';
 import Icon from '../../components/Icon.jsx';
 import RichTextContent from '../../components/RichTextContent.jsx';
 import { heroHeightMode, heroHeightStyle } from '../../runtime/heroHeight.js';
+import { heroPhotoOptions } from '../../runtime/heroPhotoOptions.js';
 
 function SocialLink({ name, link, type }) {
     return (
@@ -19,11 +20,17 @@ function SocialLink({ name, link, type }) {
  * @kroy-contract hero
  * @param {boolean} [props.showContacts=true] - Отображать контакты
  * @param {'compact'|'normal'|'spacious'} [props.heightMode=normal] - Высота первого экрана
+ * @param {string} [props.photo] - Фотография
+ * @param {string} [props.captionTitle] - Заголовок плашки
+ * @param {string} [props.description] - Текст плашки
  * @kroy showContacts widget=switch
  * @kroy heightMode optionLabels=compact:Компактный,normal:Обычный,spacious:Просторный
+ * @kroy photo widget=image aspectRatio=3:4 maxWidth=1600
+ * @kroy description widget=richtext
  */
 export default function Hero({ data, options = {} }) {
-    const { eyebrow, title, captionTitle, description, photo, socials = [] } = data;
+    const { eyebrow, title, socials = [] } = data;
+    const { photo, captionTitle, description } = heroPhotoOptions(options);
     const hasCaption = captionTitle || description;
     return (
         <Section className={styles.heroContainer} fullBleed style={heroHeightStyle(options)} data-height-mode={heroHeightMode(options)}>

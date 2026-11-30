@@ -1,6 +1,7 @@
 import { isPlainObject, validateContent } from './pageContent.mjs';
 import { LEGAL_CONTENT_ERROR, LEGAL_DOCUMENT_PART, isDocumentText } from './legalDocuments.mjs';
 import { isPageMenuAnchor, MENU_PART, menuPages, PAGE_MENU_ANCHOR, projectMenu, validMenuItems } from './pageMenu.mjs';
+import { migrateHeroBlock } from './heroBlock.mjs';
 
 export const FOOTER_PART = '@kroy/footer';
 
@@ -34,6 +35,12 @@ export function splitTemplateContent({ content, slotIndex }) {
 }
 
 export function projectPageBlock(block, menuPagesById) {
+    if (block.part === '@kroy/hero') {
+        const migrated = migrateHeroBlock(block);
+        if (!migrated.view?.props || !Object.hasOwn(migrated.view.props, 'legacyHeroOptions')) return migrated;
+        const { legacyHeroOptions, ...props } = migrated.view.props;
+        return { ...migrated, view: { ...migrated.view, props } };
+    }
     if (block.part !== '@kroy/header') return projectMenu(block, menuPagesById);
     const { navigation, ctaHref, ...props } = block.props;
     return { ...block, props };

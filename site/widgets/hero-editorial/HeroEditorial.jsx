@@ -4,6 +4,9 @@ import HR from '../../components/HR.jsx';
 import RichTextContent from '../../components/RichTextContent.jsx';
 import styles from './heroEditorial.module.css';
 import { heroHeightMode, heroHeightStyle } from '../../runtime/heroHeight.js';
+import { heroPhotoOptions } from '../../runtime/heroPhotoOptions.js';
+import { normalizeImageSource } from '../../../shared/imageSource.mjs';
+import { normalizeRichText } from '../../../shared/richText.mjs';
 
 /**
  * @kroy-title Первый экран — журнальный
@@ -12,12 +15,27 @@ import { heroHeightMode, heroHeightStyle } from '../../runtime/heroHeight.js';
  * @param {boolean} [props.showContacts=true] - Отображать контакты
  * @param {'compact'|'normal'|'spacious'} [props.heightMode=normal] - Высота первого экрана
  * @param {'left'|'center'|'right'} [props.photoPosition=center] - Положение фотографии
+ * @param {string} [props.photo] - Фотография
+ * @param {string} [props.captionTitle] - Заголовок плашки
+ * @param {string} [props.description] - Текст плашки
+ * @param {{icon: string, text: string}[]} [props.features] - Тезисы
  * @kroy showContacts widget=switch
  * @kroy heightMode optionLabels=compact:Компактный,normal:Обычный,spacious:Просторный
  * @kroy photoPosition optionLabels=left:Слева,center:Центр,right:Справа
+ * @kroy photo widget=image aspectRatio=3:4 maxWidth=1600
+ * @kroy description widget=richtext
+ * @kroy features.icon widget=image format=media maxWidth=512 label=Иконка
+ * @kroy features.text widget=richtext label=Текст
  */
 export default function HeroEditorial({ data, options = {} }) {
-    const { eyebrow, title, subtitle, lead, features = [], photo, captionTitle, description, topNote, bottomNote, socials = [] } = data;
+    const { eyebrow, title, subtitle, lead, socials = [] } = data;
+    const { photo, captionTitle, description } = heroPhotoOptions(options);
+    const features = Array.isArray(options.features)
+        ? options.features.map((feature) => ({
+            icon: normalizeImageSource(feature?.icon),
+            text: normalizeRichText(feature?.text),
+        })).filter(({ text }) => text)
+        : [];
     const photoPosition = ['left', 'center', 'right'].includes(options.photoPosition) ? options.photoPosition : 'center';
     const hasCaption = captionTitle || description;
     return (

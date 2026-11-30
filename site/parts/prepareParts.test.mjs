@@ -25,11 +25,8 @@ test('approved richtext parts preserve Lexical JSON and omit genuinely empty tex
     const snapshot = JSON.stringify(value);
     assert.equal(prepareText({ props: { text: value } }).text, value);
     assert.equal(prepareCallout({ props: { text: value } }).text, value);
-    const hero = prepareHero({ props: { lead: value, description: value, features: [{ text: value }, { text: '' }] } });
-    assert.equal(hero.lead, value);
-    assert.equal(hero.description, value);
-    assert.equal(hero.features[0].text, value);
-    assert.equal(hero.features.length, 1);
+    const hero = prepareHero({ props: { lead: value, description: value, features: [{ text: value }] } });
+    assert.deepEqual(hero, { eyebrow: '', title: '', subtitle: '', lead: value, socials: [] });
     const row = prepareComparison({ props: { rows: [{ description: value, note: value, examples: 'Один\r\nДва' }] } }).rows[0];
     assert.equal(row.description, value);
     assert.equal(row.note, value);
@@ -117,16 +114,6 @@ test('prepares shared contacts and normalizes source data without mutating it', 
     });
     assert.equal(JSON.stringify(cardProps), savedCards);
     assert.deepEqual(prepareCards({ props: { cards: null } }).cards, []);
-    const heroIcons = prepareHero({ props: { features: [
-        { icon: { src: '/api/media/vector', mimeType: 'image/svg+xml' }, text: 'SVG' },
-        { icon: '/raster.webp', text: 'Растр' },
-        { icon: 'leaf', text: 'Прежнее имя' },
-    ] } }).features;
-    assert.deepEqual(heroIcons.map(({ icon }) => icon), [
-        { src: '/api/media/vector', mimeType: 'image/svg+xml' },
-        { src: '/raster.webp', mimeType: undefined },
-        '',
-    ]);
     const calloutProps = { title: ' Примечание ', text: ' Первый абзац \r\n\r\n Второй абзац ', icon: { src: '/api/media/icon', mimeType: 'image/svg+xml' } };
     const calloutSnapshot = JSON.stringify(calloutProps);
     assert.deepEqual(prepareCallout({ props: calloutProps }), {

@@ -148,6 +148,11 @@ function applyKroy(field, settings) {
                 field.label = value;
                 break;
 
+            case 'itemLabel':
+                if (field.type !== 'list') throw new Error('itemLabel поддерживается только для списка');
+                field.itemLabel = value;
+                break;
+
             case 'widget':
                 // Совместимость с текущим редактором
                 if (value === 'tel' || value === 'url') {

@@ -1,6 +1,7 @@
 
 import { commonWidgetProps } from './widgetDisplay.js';
 import { isPageMenuAnchor, MENU_PART, PAGE_MENU_ITEM } from './pageMenu.mjs';
+import { migrateHeroBlock, restoreHeroWidgetOptions } from './heroBlock.mjs';
 
 let sequence = 0;
 
@@ -61,7 +62,11 @@ function partView(name, metadata, widgetMetadata, props) {
 }
 
 export function changePartView(item, name, metadata, widgetMetadata) {
-    return { ...item, view: partView(name, metadata, widgetMetadata, commonWidgetProps(item.view.props)) };
+    const common = commonWidgetProps(item.view.props);
+    const props = item.part === '@kroy/hero'
+        ? restoreHeroWidgetOptions(name, common, item.view.props.legacyHeroOptions)
+        : common;
+    return { ...item, view: partView(name, metadata, widgetMetadata, props) };
 }
 
 export function changePageMenuAnchor(setting, enabled) {
@@ -79,13 +84,16 @@ export function createPart(part, metadata, widgetMetadata, props = {}, view) {
     const id = globalThis.crypto?.randomUUID?.()
         ?? `part-${Date.now()}-${++sequence}`;
 
+    const block = metadata
+        ? migrateHeroBlock({ part, props, view: view ?? { name: metadata.defaultWidget, props: {} } })
+        : { props };
     const item = {
         id,
         part,
         props: {
             ...defaultProps(metadata?.fields),
             ...(part === MENU_PART ? { items: [PAGE_MENU_ITEM] } : {}),
-            ...props,
+            ...block.props,
         },
     };
 
@@ -94,7 +102,7 @@ export function createPart(part, metadata, widgetMetadata, props = {}, view) {
         return item;
     }
 
-    item.view = partView(view ? view.name : metadata.defaultWidget, metadata, widgetMetadata, view?.props);
+    item.view = partView(block.view.name, metadata, widgetMetadata, block.view.props);
 
     return item;
 }
