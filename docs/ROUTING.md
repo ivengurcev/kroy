@@ -50,6 +50,7 @@ admin/api/public/static/uploads. Это не полный список инфр�
 | `/admin/preview?path=...` | Сохранённый сайт до публикации |
 | `/auth/signin`, `/auth/signout` | Вход и выход Auth.js |
 | `/auth/signin?recovery=request`, `/auth/signin?recovery=reset` | Запрос ссылки и установка нового пароля |
+| `/auth/signin?invitation=accept#token=…` | Создание аккаунта администратора по приглашению |
 
 ## Приватный API
 
@@ -134,12 +135,19 @@ JSON, сервер сохраняет его в единственном бло�
 |---|---|
 | `POST /api/password-reset/request` | JSON `{ email }`, общий ответ `202`; ссылка отправляется только активному администратору текущего сайта без роли superadmin |
 | `POST /api/password-reset` | JSON `{ token, password }`, `200` после сброса или `400` для недействительной ссылки, в том числе выданной для другого сайта |
+| `POST /api/site-invitations/lookup` | JSON `{ token }`; возвращает `{ email }` только для действующего приглашения текущего сайта |
+| `POST /api/site-invitations/accept` | JSON `{ token, password }`; создаёт аккаунт администратора текущего сайта, email берётся из приглашения |
 | `GET /api/media/:mediaId` | Медиа текущего сайта; документы скачиваются как `attachment` с исходным именем |
 | `POST /api/reviews` | Отправка отзыва в pending; JSON или multipart с фото |
 | `GET /api/payments/status` | Готовность оплаты без раскрытия настроек |
 | `POST /api/payments/start` | Старт оплаты по productId |
 | `POST /api/payments/prodamus/webhook` | Подтверждение платежа с проверкой Sign |
 | `GET /api/payments/orders/:token` | Публичное состояние заказа без контактов покупателя |
+
+API приглашений отвечает с `Cache-Control: no-store`. Для неизвестного токена
+или чужого сайта — `400 invalid_token`, для истёкшего или заменённого —
+`410 expired_token` или `410 superseded_token`, для использованного —
+`409 consumed_token`. Если email уже занят, погашение возвращает `409 email_exists`.
 
 ## Публичные страницы и история адресов
 
@@ -209,6 +217,7 @@ site:info vet
 site:domain:add vet second.example.test
 site:domain:remove vet second.example.test
 site:user:add vet user@example.org
+site:invite vet new-admin@example.org
 ```
 
 Создание делает сайт с пустой главной страницей. Название необязательно,

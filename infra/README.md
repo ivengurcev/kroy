@@ -205,6 +205,8 @@ bun run serve
 bun run site:user:add demo user@example.org
 ```
 
+Для нового аккаунта отправьте [приглашение по email](../README.md#приглашение-администратора-сайта).
+
 Структурные права роли admin шире первоначальных требований к владельцу сайта;
 [расхождение](../docs/requirements.md#сайты-и-доступ) ещё требует решения.
 
@@ -263,6 +265,7 @@ bun run remote db:status
 bun run remote site:list
 bun run remote user:create user@example.org --superadmin
 bun run remote site:user:add demo user@example.org
+bun run remote site:invite demo new-admin@example.org
 bun run deploy app
 bun run deploy site demo
 ```

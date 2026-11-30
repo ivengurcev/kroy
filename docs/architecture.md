@@ -52,6 +52,12 @@ JSON-теле при сбросе. Запрос возвращает общий 
 Команда `user:password` использует то же хеширование и при смене пароля отзывает
 сессии и ссылки восстановления.
 
+Приглашение администратора выдаётся через `site:invite` по SMTP и действует 7 дней.
+`site_invitations` хранит хеш токена с привязкой к сайту и отмечает погашение
+и замену отдельно. Токен передаётся во фрагменте ссылки и в JSON-телах проверки
+и погашения. Под блокировкой строки приглашения одна транзакция создаёт
+пользователя с email из БД, назначает роль `admin` и погашает приглашение.
+
 `hasAccess` повторно проверяет активного пользователя и версию сессии в БД. Superadmin проходит
 проверку доступа, обычному пользователю нужна `site_memberships.role = admin`
 для сайта текущего Host. Затем обработчики ограничивают данные текущим сайтом,
@@ -84,7 +90,7 @@ HTML/auth layouts. API страниц, настроек, каталога, мо�
 не переопределяет штатный CSS. Предпросмотр, SSR и клиент используют этот же runtime.
 
 PostgreSQL хранит `sites`, `domains`, `pages`, `redirects`, `users`,
-`site_memberships`, `media`, `product_categories`, `products`, `reviews`,
+`site_memberships`, `site_invitations`, `media`, `product_categories`, `products`, `reviews`,
 `material_sections`, `materials`, `site_payment_integrations`, `orders`, `order_items`,
 `payments`, `order_notifications`. Схема — [db/schema.sql](../db/schema.sql),
 изменения — [SQL-миграции](../db/migrations). Наличие миграции и schema snapshot

@@ -8,6 +8,7 @@ import theme from '../styles/AdminTheme.module.css';
 import styles from './SignInPage.module.css';
 import ValidatedForm from '../ui/ValidatedForm.jsx';
 import PasswordRecoveryForm from './PasswordRecoveryForm.jsx';
+import SiteInvitationForm from './SiteInvitationForm.jsx';
 
 function readCallbackUrl() {
     const value = new URLSearchParams(window.location.search).get('callbackUrl');
@@ -25,7 +26,9 @@ function readCallbackUrl() {
 }
 
 export default function SignInPage() {
-    const recovery = new URLSearchParams(window.location.search).get('recovery');
+    const params = new URLSearchParams(window.location.search);
+    const recovery = params.get('recovery');
+    const invitation = params.get('invitation');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
@@ -85,6 +88,8 @@ export default function SignInPage() {
                 </div>
                 {recovery === 'request' || recovery === 'reset' ? (
                     <PasswordRecoveryForm reset={recovery === 'reset'} />
+                ) : invitation === 'accept' ? (
+                    <SiteInvitationForm />
                 ) : (
                     <>
                         <p className={styles.subtitle}>Авторизуйтесь, чтобы управлять сайтом.</p>

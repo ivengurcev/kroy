@@ -30,8 +30,8 @@ export async function createUser({ email, password, is_superadmin = false }) {
   }
 }
 
-export async function findUserByEmail(email) {
-  const { rows: [user] } = await pool.query(
+export async function findUserByEmail(email, client = pool) {
+  const { rows: [user] } = await client.query(
     "SELECT id, email, password_hash, is_superadmin, status, created_at, session_version FROM users WHERE lower(email) = $1",
     [normalizeEmail(email)],
   );

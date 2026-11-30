@@ -45,6 +45,21 @@ PostgreSQL, приложение и Nginx работают внутри Compose.
 HTTPS описаны в [infra/ansible/README.md](infra/ansible/README.md).
 Артефакты в `dist/` генерируются; загруженные медиа находятся в `data/media/`.
 
+## Приглашение администратора сайта
+
+После миграции БД и настройки [SMTP](docs/prodamus.md#email-уведомления) отправьте
+приглашение на email, для которого ещё нет аккаунта:
+
+```bash
+bun run site:invite demo new-admin@example.org
+bun run dev:run site:invite demo new-admin@example.org  # в Compose
+bun run remote site:invite demo new-admin@example.org   # на VPS
+```
+
+Ссылка открывает форму создания аккаунта на домене сайта и действует 7 дней.
+Повторная отправка заменяет прежнюю ссылку; при ошибке SMTP команда завершается
+с ошибкой, и её можно повторить. Для существующего аккаунта используйте `site:user:add`.
+
 ## Документация
 
 - [Требования, роли, объём MVP и открытые решения](docs/requirements.md)

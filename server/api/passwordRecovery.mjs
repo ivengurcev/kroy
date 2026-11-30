@@ -2,67 +2,19 @@ import { isValidPassword } from '../../db/passwords.mjs';
 import { issuePasswordReset, resetPassword } from '../../db/passwordRecovery.mjs';
 import { normalizeEmail } from '../../db/users.mjs';
 import isValidHostname from '../../build/nginx/isValidHostname.mjs';
+import authLink from '../authLink.mjs';
 import { sendEmail } from '../notifications/email.mjs';
+import { createAuthRateLimiter, noStore, readAuthBody } from './authRequests.mjs';
 import clientIp from './clientIp.mjs';
 import getCurrentSite from './siteContext.mjs';
 
-const windowMs = 10 * 60 * 1000;
-const attempts = new Map();
-let resetAt = 0;
-const noStore = { 'Cache-Control': 'no-store' };
-
-function retryAfter(key, limit) {
-    const now = Date.now();
-    if (resetAt <= now) {
-        attempts.clear();
-        resetAt = now + windowMs;
-    }
-    const count = attempts.get(key) ?? 0;
-    if (count >= limit || (!count && attempts.size >= 10_000)) {
-        return Math.ceil((resetAt - now) / 1000);
-    }
-    attempts.set(key, count + 1);
-    return 0;
-}
-
-async function readBody(c) {
-    if (!/^application\/json(?:\s*;|$)/i.test(c.req.header('Content-Type') ?? '')) return null;
-    const reader = c.req.raw.body?.getReader();
-    if (!reader) return null;
-    const decoder = new TextDecoder();
-    let body = '';
-    let size = 0;
-    try {
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) return JSON.parse(body + decoder.decode());
-            size += value.byteLength;
-            if (size > 8192) {
-                void reader.cancel().catch(() => {});
-                return null;
-            }
-            body += decoder.decode(value, { stream: true });
-        }
-    } catch {
-        return null;
-    }
-}
-
-function resetLink(hostname) {
-    const link = new URL(`https://${hostname}/auth/signin?recovery=reset`);
-    if (process.env.NODE_ENV === 'development' && hostname.endsWith('.localhost')) {
-        const endpoint = new URL(process.env.KROY_DEV_ORIGIN || 'http://localhost:8080');
-        if (endpoint.protocol === 'http:') link.protocol = 'http:';
-        link.port = endpoint.port;
-    }
-    return link;
-}
+const retryAfter = createAuthRateLimiter();
 
 async function sendResetLink(c, email) {
     try {
         const site = await getCurrentSite(c);
         if (!site || !isValidHostname(site.hostname) || retryAfter(`email:${site.id}:${email}`, 3)) return;
-        const link = resetLink(site.hostname);
+        const link = authLink(site.hostname, 'recovery=reset');
         const token = await issuePasswordReset(email, site.id);
         if (!token) return;
 
@@ -84,7 +36,7 @@ export async function postPasswordResetRequest(c) {
     const wait = retryAfter(`request:${clientIp(c)}`, 10);
     if (wait) return c.json({ error: 'rate_limited' }, 429, { ...noStore, 'Retry-After': String(wait) });
 
-    const { email } = await readBody(c) ?? {};
+    const { email } = await readAuthBody(c) ?? {};
     if (typeof email !== 'string' || email.length > 254
         || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*$/i.test(email.trim())) {
         return c.json({ error: 'invalid_email' }, 400, noStore);
@@ -98,7 +50,7 @@ export async function postPasswordReset(c) {
     const wait = retryAfter(`reset:${clientIp(c)}`, 20);
     if (wait) return c.json({ error: 'rate_limited' }, 429, { ...noStore, 'Retry-After': String(wait) });
 
-    const { token, password } = await readBody(c) ?? {};
+    const { token, password } = await readAuthBody(c) ?? {};
     if (!isValidPassword(password) || password.length > 1024) {
         return c.json({ error: 'invalid_password' }, 400, noStore);
     }

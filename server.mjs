@@ -26,6 +26,7 @@ import { deleteSiteMaterial, getSiteMaterial, getSiteMaterials, patchSiteMateria
 import { deleteSiteMaterialSection, getSiteMaterialSections, patchSiteMaterialSection, postSiteMaterialSection } from './server/api/materialSections.mjs';
 import { startOrderNotifications } from './server/notifications/orders.mjs';
 import { postPasswordReset, postPasswordResetRequest } from './server/api/passwordRecovery.mjs';
+import { postSiteInvitationAccept, postSiteInvitationLookup } from './server/api/siteInvitations.mjs';
 
 await createApp({
     auth,
@@ -180,6 +181,8 @@ await createApp({
     api: [
         ['/password-reset/request', { method: 'POST' }, postPasswordResetRequest],
         ['/password-reset', { method: 'POST' }, postPasswordReset],
+        ['/site-invitations/lookup', { method: 'POST' }, postSiteInvitationLookup],
+        ['/site-invitations/accept', { method: 'POST' }, postSiteInvitationAccept],
         ['/site/seo', { method: 'PATCH', private: true }, patchSiteSeo],
         ['/payments/prodamus/webhook', { method: 'POST' }, postProdamusWebhook],
         ['/payments/orders/:token', { method: 'GET' }, getPublicOrderStatus],

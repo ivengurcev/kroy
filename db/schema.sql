@@ -335,6 +335,20 @@ CREATE TABLE public.schema_migrations (
 
 
 --
+-- Name: site_invitations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.site_invitations (
+    site_id uuid NOT NULL,
+    email text NOT NULL,
+    token_hash text NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    accepted_at timestamp with time zone,
+    superseded_at timestamp with time zone
+);
+
+
+--
 -- Name: site_memberships; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -651,6 +665,14 @@ ALTER TABLE ONLY public.schema_migrations
 
 
 --
+-- Name: site_invitations site_invitations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.site_invitations
+    ADD CONSTRAINT site_invitations_pkey PRIMARY KEY (token_hash);
+
+
+--
 -- Name: site_memberships site_memberships_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -779,6 +801,13 @@ CREATE INDEX products_site_category_order_idx ON public.products USING btree (si
 --
 
 CREATE INDEX reviews_site_status_created_idx ON public.reviews USING btree (site_id, status, created_at DESC, id);
+
+
+--
+-- Name: site_invitations_pending_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX site_invitations_pending_idx ON public.site_invitations USING btree (site_id, email) WHERE ((accepted_at IS NULL) AND (superseded_at IS NULL));
 
 
 --
@@ -1002,6 +1031,14 @@ ALTER TABLE ONLY public.reviews
 
 
 --
+-- Name: site_invitations site_invitations_site_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.site_invitations
+    ADD CONSTRAINT site_invitations_site_id_fkey FOREIGN KEY (site_id) REFERENCES public.sites(id) ON DELETE CASCADE;
+
+
+--
 -- Name: site_memberships site_memberships_site_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1084,4 +1121,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('202611290001'),
     ('202611300001'),
     ('202611300002'),
-    ('202611300003');
+    ('202611300003'),
+    ('202612010001');

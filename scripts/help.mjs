@@ -28,6 +28,7 @@ console.log(`Kroy — команды проекта
                                      Создать сайт, домен и главную страницу
   bun run site:list                  Показать все сайты
   bun run site:info demo             Показать сведения о сайте
+  bun run site:invite <slug> <email>  Пригласить нового администратора по email (на 7 дней)
   bun run site:domain:add demo second-demo.localhost
                                      Добавить домен сайту
   bun run site:domain:remove demo second-demo.localhost
@@ -45,6 +46,8 @@ console.log(`Kroy — команды проекта
 
 Удалённое управление (нужен KROY_REMOTE_HOST)
   bun run remote <script> [...args]  Выполнить скрипт Kroy на VPS
+  bun run remote site:invite <slug> <email>
+                                     Отправить приглашение с VPS
   bun run deploy app                 Развернуть приложение на VPS через Ansible
   bun run deploy site <slug>         Собрать и опубликовать сайт на VPS
 
