@@ -1,6 +1,13 @@
 import { normalizeImageSource } from '../../../shared/imageSource.mjs';
 import { socialType } from '../../../shared/socialLinks.mjs';
 import { normalizeRichText } from '../../../shared/richText.mjs';
+import { normalizeHref } from '../../../shared/safeHref.mjs';
+
+function prepareAction(label, href) {
+    const text = typeof label === 'string' ? label.trim() : '';
+    const link = normalizeHref(typeof href === 'string' ? href.trim() : '');
+    return text && link ? { label: text, href: link } : null;
+}
 
 /**
  * @kroy-title Первый экран
@@ -14,6 +21,10 @@ import { normalizeRichText } from '../../../shared/richText.mjs';
  * @param {string} props.title - Главный заголовок
  * @param {string} [props.subtitle] - Вторая строка заголовка
  * @param {string} [props.lead] - Вводный текст
+ * @param {string} [props.primaryLabel] - Текст основной кнопки
+ * @param {string} [props.primaryHref] - Ссылка основной кнопки
+ * @param {string} [props.secondaryLabel] - Текст дополнительной кнопки
+ * @param {string} [props.secondaryHref] - Ссылка дополнительной кнопки
  * @param {{icon: string, text: string}[]} [props.features] - Тезисы
  * @param {string} props.captionTitle - Заголовок плашки
  * @param {string} props.description - Текст плашки
@@ -46,5 +57,7 @@ export default function prepareHero({ props, contacts }) {
             link: typeof social.link === 'string' ? social.link.trim() : '',
         })).filter(({ name, link }) => name && link)
         : [];
-    return { eyebrow, title, captionTitle, description, photo, socials, subtitle, lead, features };
+    const primaryAction = prepareAction(props.primaryLabel, props.primaryHref);
+    const secondaryAction = prepareAction(props.secondaryLabel, props.secondaryHref);
+    return { eyebrow, title, captionTitle, description, photo, socials, subtitle, lead, features, primaryAction, secondaryAction };
 }

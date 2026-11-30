@@ -1,0 +1,98 @@
+.section {
+    --hero-text-padding: var(--site-section-gap);
+    --hero-text-alignment: center;
+}
+
+.section[data-height-mode='compact'] {
+    --hero-text-padding: calc(var(--site-section-gap) / 2);
+}
+
+.section[data-height-mode='spacious'] {
+    --hero-text-padding: calc(var(--site-section-gap) * 1.5);
+}
+
+.section[data-alignment='left'] {
+    --hero-text-alignment: start;
+}
+
+.inner {
+    display: grid;
+    align-content: center;
+    justify-items: var(--hero-text-alignment);
+    gap: var(--site-space-6);
+    max-inline-size: var(--site-container-max);
+    min-block-size: var(--hero-min-height, 0px);
+    margin-inline: auto;
+    padding-block: var(--hero-text-padding);
+    padding-inline: var(--site-page-gutter);
+    text-align: var(--hero-text-alignment);
+    overflow-wrap: anywhere;
+}
+
+.eyebrow {
+    max-inline-size: 46ch;
+    margin: 0;
+    color: var(--site-color-text-secondary);
+    font-size: var(--site-font-size-small);
+    font-weight: 600;
+    letter-spacing: .08em;
+}
+
+.title {
+    max-inline-size: 22ch;
+    margin: 0;
+    font: 700 var(--site-font-size-display)/1.05 var(--site-font-heading);
+    letter-spacing: -.025em;
+    text-wrap: balance;
+    white-space: pre-line;
+}
+
+.lead {
+    max-inline-size: 54ch;
+    color: var(--site-color-text-secondary);
+    font-size: var(--site-font-size-lead);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: var(--hero-text-alignment);
+    gap: var(--site-space-3);
+}
+
+.action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    min-block-size: 44px;
+    padding: var(--site-space-3) var(--site-space-6);
+    border: var(--site-line-width) solid var(--site-color-border);
+    border-radius: var(--site-radius-base);
+    color: var(--site-color-text);
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+}
+
+.primary {
+    border-color: var(--site-color-accent);
+    background: var(--site-color-accent);
+    color: var(--site-color-bg);
+}
+
+.primary:hover {
+    border-color: var(--site-color-accent-hover);
+    background: var(--site-color-accent-hover);
+}
+
+.secondary:hover {
+    border-color: var(--site-color-accent);
+    background: var(--site-color-surface-soft);
+}
+
+.action:focus-visible {
+    outline: var(--site-line-width-2) solid var(--site-color-accent);
+    outline-offset: var(--site-space-1);
+}
