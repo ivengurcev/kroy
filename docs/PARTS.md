@@ -95,6 +95,15 @@ prepare({ props, record, context, contacts, catalog, reviews, materials, materia
 поля скрываются. `view.props.alignment` принимает `left`, `center` (по умолчанию)
 или `right`. Блок поддерживает общие отступы секции и якорь меню страницы.
 
+Запчасть `@kroy/feature` и её одноимённый виджет «Преимущество» используют
+контракт `feature`. В `props` хранятся заголовок `title` (H2), необязательное
+форматируемое `description`, `image` (`{ src, mimeType }` или строковый URL)
+и `alt`. Изображение загружается и отображается без кадрирования.
+`view.props.imagePosition` принимает `bottom` (по умолчанию), `left` или `right`.
+В узком контейнере изображение всегда под текстом. Если изображения или текста
+нет, оставшееся содержимое занимает всю панель. Блок поддерживает якорь и общие
+отступы секции.
+
 `@kroy/footer` также использует обычный механизм запчасти и виджета, но зарезервирован
 для единственного глобального блока. Он не входит в документы `pages.content`
 или `page_templates.content` и недоступен в выборе запчастей. Подробности —
@@ -291,7 +300,8 @@ Callout (`type: "callout"`, только `full`) — отдельный блоч
 Общие стили используют типографику темы; виджет сохраняет ширину, компоновку,
 фон и внешние отступы. Прежние строковые абзацы отображаются без миграции.
 
-Richtext включён для `@kroy/text.props.text`, `@kroy/callout.props.text`, `@kroy/heading.props.description`,
+Richtext включён для `@kroy/text.props.text`, `@kroy/callout.props.text`,
+`@kroy/heading.props.description`, `@kroy/feature.props.description`,
 `@kroy/comparison.props.rows[].description/note/examples` и
 `@kroy/hero.props.lead`, `view.props.description` обычного и журнального Hero
 и `view.props.features[].text` журнального Hero. Заголовки остаются обычными полями.

@@ -1,0 +1,5 @@
+{
+    "private": true,
+    "name": "@kroy/feature",
+    "main": "prepareFeature.mjs"
+}
