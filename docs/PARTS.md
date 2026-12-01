@@ -89,6 +89,12 @@ prepare({ props, record, context, contacts, catalog, reviews, materials, materia
 запчасти и сохраняется при смене виджета. Список материалов передаёт карточкам,
 мозаике и карусели объект `{ title, items }`.
 
+Запчасть `@kroy/heading` и её одноимённый виджет «Заголовок» используют контракт
+`heading`. Виджет выводит `props.title` как H2, необязательный `props.eyebrow`
+над ним и форматируемый `props.description` под ним. Пустые необязательные
+поля скрываются. `view.props.alignment` принимает `left`, `center` (по умолчанию)
+или `right`. Блок поддерживает общие отступы секции и якорь меню страницы.
+
 `@kroy/footer` также использует обычный механизм запчасти и виджета, но зарезервирован
 для единственного глобального блока. Он не входит в документы `pages.content`
 или `page_templates.content` и недоступен в выборе запчастей. Подробности —
@@ -285,7 +291,7 @@ Callout (`type: "callout"`, только `full`) — отдельный блоч
 Общие стили используют типографику темы; виджет сохраняет ширину, компоновку,
 фон и внешние отступы. Прежние строковые абзацы отображаются без миграции.
 
-Richtext включён для `@kroy/text.props.text`, `@kroy/callout.props.text`,
+Richtext включён для `@kroy/text.props.text`, `@kroy/callout.props.text`, `@kroy/heading.props.description`,
 `@kroy/comparison.props.rows[].description/note/examples` и
 `@kroy/hero.props.lead`, `view.props.description` обычного и журнального Hero
 и `view.props.features[].text` журнального Hero. Заголовки остаются обычными полями.
