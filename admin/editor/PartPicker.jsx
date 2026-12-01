@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Button from '../ui/Button.jsx';
 import Icon from '../ui/Icon.jsx';
+import { blockIcon } from './blockIcons.mjs';
 import theme from '../styles/AdminTheme.module.css';
 import styles from './PartPicker.module.css';
 
@@ -130,8 +131,11 @@ export default function PartPicker({ anchor, metadata, onClose, onSelect }) {
                         <h3>{category}</h3>
                         {entries.map(({ identifier, title }) => (
                             <Button className={styles.part} title={`Добавить запчасть ${title}`} key={identifier} onClick={() => onSelect(identifier)}>
-                                <span>{title}</span>
-                                <small>{identifier}</small>
+                                <Icon name={blockIcon(identifier)} size={18} />
+                                <span className={styles.partLabel}>
+                                    <strong>{title}</strong>
+                                    <small>{identifier}</small>
+                                </span>
                             </Button>
                         ))}
                     </section>

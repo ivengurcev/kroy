@@ -14,6 +14,7 @@ test('part tabs keep field instances and drafts, do not save, and reset for anot
             export { default as PartControls } from './admin/editor/PartControls.jsx';`, resolveDir: process.cwd() },
         outfile: outfile.pathname, bundle: true, write: false, format: 'esm',
         platform: 'node', packages: 'external', jsx: 'automatic', loader: { '.svg': 'text' },
+        external: ['*.ttf', '*.woff2'],
         plugins: [{
             name: 'field-isolation',
             setup(build) {
@@ -54,11 +55,13 @@ test('part tabs keep field instances and drafts, do not save, and reset for anot
         const tabs = () => [...document.querySelectorAll('nav button')];
         assert.deepEqual(tabs().map((button) => button.textContent), ['Данные', 'Виджет']);
         const input = document.querySelector('[data-field="title"]');
+        const widgetSelect = () => document.querySelector('[role="combobox"][aria-label="Виджет"]');
         assert.equal(input.dataset.richTextVariant, 'compact');
         input.value = 'Unsaved draft';
         await act(() => tabs()[1].click());
         assert.equal(input.closest('[hidden]') !== null, true);
-        assert.equal(document.querySelector('select').options.length, 2);
+        await act(() => widgetSelect().click());
+        assert.deepEqual([...document.querySelectorAll('[role="option"]')].map((option) => option.textContent), ['Hero', 'Editorial']);
         await act(() => tabs()[0].click());
         assert.equal(document.querySelector('[data-field="title"]'), input);
         assert.equal(input.value, 'Unsaved draft');
@@ -68,12 +71,10 @@ test('part tabs keep field instances and drafts, do not save, and reset for anot
         assert.equal(document.querySelector('[data-field="title"]').closest('[hidden]'), null);
         await act(() => root.render(createElement(PartEditor, { ...props, key: 'empty', fields: {} })));
         assert.deepEqual(tabs().map((button) => button.textContent), ['Виджет']);
-        const select = document.querySelector('select');
+        const select = widgetSelect();
         assert.equal(select.closest('[hidden]'), null);
-        await act(() => {
-            select.value = 'editorial';
-            select.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
-        });
+        await act(() => select.click());
+        await act(() => document.querySelectorAll('[role="option"]')[1].click());
         assert.deepEqual(calls, [['editorial']]);
 
         const documentPart = '@kroy/document';

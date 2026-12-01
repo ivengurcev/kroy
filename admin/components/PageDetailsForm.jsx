@@ -217,7 +217,7 @@ export default function PageDetailsForm({
             const invalid = [...event.currentTarget.elements].find((field) => field.closest(`.${styles.basic}`) && !field.disabled && fieldValidationMessage(field));
             if (invalid) { setTab(0); requestAnimationFrame(() => invalid.focus()); }
         }} onSubmit={submit} onKeyDown={handleEscape ? handleKeyDown : undefined}>
-            <Tabs items={[{ label: 'Основное' }, { label: 'SEO', disabled: isDetail || isNew }, { label: 'Внешний вид', disabled: isNew }]} activeIndex={tab} onSelect={setTab} ariaLabel="Разделы настроек страницы" />
+            <Tabs items={[{ label: 'Основное', icon: 'settings' }, { label: 'SEO', icon: 'seo', disabled: isDetail || isNew }, { label: 'Внешний вид', icon: 'palette', disabled: isNew }]} activeIndex={tab} onSelect={setTab} ariaLabel="Разделы настроек страницы" />
             <div hidden={tab !== 0} className={styles.basic}>
             <label className={joinClasses(styles.field, compactStyles.field, compactStyles.compact)}>
                 <span>Тип страницы</span>

@@ -1,6 +1,7 @@
-import { Select } from '../ui/NativeControls.jsx';
 import { useState } from 'react';
 import Tabs from '../ui/Tabs.jsx';
+import Icon from '../ui/Icon.jsx';
+import { SelectControl } from '../ui/TokenControls.jsx';
 import { spacingFields } from '../../shared/widgetDisplay.js';
 import Field from './Field.jsx';
 import styles from './PartEditor.module.css';
@@ -10,6 +11,7 @@ import Switch from '../ui/Switch.jsx';
 import MenuItemsField from './MenuItemsField.jsx';
 import { MENU_PART, PAGE_MENU_ANCHOR, pageMenuAnchorLabel, supportsPageMenuAnchor } from '../../shared/pageMenu.mjs';
 import { changePageMenuAnchor } from '../../shared/partModel.js';
+import { blockIcon } from './blockIcons.mjs';
 
 export default function PartEditor({
     title,
@@ -32,7 +34,8 @@ export default function PartEditor({
     legalDocumentActions,
 }) {
     const compatibleWidgets = Object.entries(widgetMetadata)
-        .filter(([, metadata]) => partContract && metadata.contract === partContract);
+        .filter(([, metadata]) => partContract && metadata.contract === partContract)
+        .map(([value, metadata]) => ({ value, label: metadata.title }));
     const canAnchor = supportsPageMenuAnchor(partMetadata);
     const anchor = props[PAGE_MENU_ANCHOR];
     const hasData = canAnchor || Object.keys(fields).length > 0;
@@ -58,7 +61,7 @@ export default function PartEditor({
         <section className={styles.editor}>
             <h3>{title}</h3>
             {!propsOnly && <Tabs
-                items={hasData ? [{ label: 'Данные' }, { label: 'Виджет' }] : [{ label: 'Виджет' }]}
+                items={hasData ? [{ label: 'Данные', icon: 'listBullet' }, { label: 'Виджет', icon: 'puzzle' }] : [{ label: 'Виджет', icon: 'puzzle' }]}
                 activeIndex={hasData ? activeTab : 0}
                 ariaLabel="Настройки запчасти"
                 onSelect={setActiveTab}
@@ -94,14 +97,21 @@ export default function PartEditor({
 
             {!propsOnly && compatibleWidgets.length > 0 && (
                 <div className={styles.section} hidden={!widgetTab}>
-                    <label className={styles.viewField}>
-                        Виджет
-                        <Select value={view.name} onChange={(event) => onViewChange(event.target.value)}>
-                            {compatibleWidgets.map(([name, metadata]) => (
-                                <option value={name} key={name}>{metadata.title}</option>
-                            ))}
-                        </Select>
-                    </label>
+                    <div className={styles.viewField}>
+                        <span>Виджет</span>
+                        <SelectControl
+                            label="Виджет"
+                            value={view.name}
+                            onChange={onViewChange}
+                            options={compatibleWidgets}
+                            renderOption={({ value, label }) => (
+                                <span className={styles.widgetOption}>
+                                    <Icon name={blockIcon(value)} size={18} />
+                                    <span>{label}</span>
+                                </span>
+                            )}
+                        />
+                    </div>
 
                     <div className={styles.section}>
                         <h4>Размеры и отступы</h4>

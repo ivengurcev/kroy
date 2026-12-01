@@ -20,7 +20,30 @@
 .category { display: grid; gap: var(--space-1); }
 .category h3 { margin: var(--space-2) 0 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
 .category:first-child h3 { margin-top: 0; }
-.part { display: grid; justify-items: start; min-width: 0; padding-block: var(--space-2); text-align: left; white-space: normal; }
-.part span { font-weight: var(--font-weight-bold); }
-.part small { overflow: hidden; max-width: 100%; color: var(--color-text-muted); text-overflow: ellipsis; white-space: nowrap; }
+.part {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    justify-content: stretch;
+    min-width: 0;
+    padding-block: var(--space-2);
+    text-align: start;
+    white-space: normal;
+}
+
+.partLabel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
+}
+
+.partLabel strong {
+    font-weight: var(--font-weight-bold);
+}
+
+.partLabel small {
+    overflow: hidden;
+    color: var(--color-text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 .empty { margin: var(--space-4) 0; color: var(--color-text-muted); text-align: center; }

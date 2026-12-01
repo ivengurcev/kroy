@@ -1,5 +1,6 @@
 .tabs {
     display: flex;
+    flex-wrap: wrap;
 }
 
 .tabs button {
@@ -17,11 +18,8 @@
 
 .tabs button:not(:disabled) { cursor: pointer; }
 
-.tabs button b {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 22px;
+.tabIcon {
+    margin-inline-end: var(--space-1);
 }
 
 .tabs .active {

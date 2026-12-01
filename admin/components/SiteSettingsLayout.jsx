@@ -2,7 +2,7 @@ import AdminPageShell from './AdminPageShell.jsx';
 
 export const SITE_SETTINGS_SECTIONS = [
     { id: 'overview', label: 'Главное', icon: 'home', path: '/admin/overview' },
-    { id: 'appearance', label: 'Оформление', icon: 'sun', path: '/admin/appearance' },
+    { id: 'appearance', label: 'Оформление', icon: 'palette', path: '/admin/appearance' },
     { id: 'contacts', label: 'Контакты', icon: 'phone', path: '/admin/contacts' },
     { id: 'catalog', label: 'Каталог', icon: 'catalog', path: '/admin/catalog' },
     { id: 'payments', label: 'Платежи', icon: 'payments', path: '/admin/payments' },

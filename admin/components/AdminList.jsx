@@ -20,8 +20,8 @@ export function AdminListField({ label, children }) {
 export function Pagination({ page, hasNext, onChange, total }) {
     return <nav className={styles.pagination} aria-label="Пагинация">
         <span aria-live="polite">Страница {page + 1}{total !== undefined && ` · Всего: ${total}`}</span>
-        <Button size="compact" disabled={page === 0} onClick={() => onChange(page - 1)}>Назад</Button>
-        <Button size="compact" disabled={!hasNext} onClick={() => onChange(page + 1)}>Далее</Button>
+        <Button size="compact" disabled={page === 0} onClick={() => onChange(page - 1)}><Icon name="back" size={16} />Назад</Button>
+        <Button size="compact" disabled={!hasNext} onClick={() => onChange(page + 1)}>Далее<Icon name="forward" size={16} /></Button>
     </nav>;
 }
 

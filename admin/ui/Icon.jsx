@@ -50,6 +50,34 @@ import AlignCenterIcon from './icons/align-center.svg';
 import AlignRightIcon from './icons/align-right.svg';
 import AlignJustifyIcon from './icons/align-justify.svg';
 import CalloutIcon from './icons/callout.svg';
+import ActionButtonIcon from './icons/action-button.svg';
+import AwardIcon from './icons/award.svg';
+import CardsIcon from './icons/cards.svg';
+import CarouselIcon from './icons/carousel.svg';
+import ComparisonIcon from './icons/comparison.svg';
+import FeatureCardsIcon from './icons/feature-cards.svg';
+import FileDownloadIcon from './icons/file-download.svg';
+import HeaderMinimalIcon from './icons/header-minimal.svg';
+import HeaderTwoLevelIcon from './icons/header-two-level.svg';
+import HeadingIcon from './icons/heading.svg';
+import HeroIcon from './icons/hero.svg';
+import HeroEditorialIcon from './icons/hero-editorial.svg';
+import HeroTextIcon from './icons/hero-text.svg';
+import ImageIcon from './icons/image.svg';
+import MasonryIcon from './icons/masonry.svg';
+import NavigationIcon from './icons/navigation.svg';
+import OrdersIcon from './icons/orders.svg';
+import PageFooterIcon from './icons/page-footer.svg';
+import PageHeaderIcon from './icons/page-header.svg';
+import PaletteIcon from './icons/palette.svg';
+import PortfolioIcon from './icons/portfolio.svg';
+import ProductSelectionIcon from './icons/product-selection.svg';
+import PuzzleIcon from './icons/puzzle.svg';
+import ReviewCardsIcon from './icons/review-cards.svg';
+import ReviewCarouselIcon from './icons/review-carousel.svg';
+import ReviewSliderIcon from './icons/review-slider.svg';
+import TemplatesIcon from './icons/templates.svg';
+import TextEditorialIcon from './icons/text-editorial.svg';
 
 const icons = {
     alignLeft: AlignLeftIcon,
@@ -103,6 +131,34 @@ const icons = {
     payments: PaymentsIcon,
     menu: MenuIcon,
     sun: SunIcon,
+    actionButton: ActionButtonIcon,
+    award: AwardIcon,
+    cards: CardsIcon,
+    carousel: CarouselIcon,
+    comparison: ComparisonIcon,
+    featureCards: FeatureCardsIcon,
+    fileDownload: FileDownloadIcon,
+    headerMinimal: HeaderMinimalIcon,
+    headerTwoLevel: HeaderTwoLevelIcon,
+    heading: HeadingIcon,
+    hero: HeroIcon,
+    heroEditorial: HeroEditorialIcon,
+    heroText: HeroTextIcon,
+    image: ImageIcon,
+    masonry: MasonryIcon,
+    navigation: NavigationIcon,
+    orders: OrdersIcon,
+    pageFooter: PageFooterIcon,
+    pageHeader: PageHeaderIcon,
+    palette: PaletteIcon,
+    portfolio: PortfolioIcon,
+    productSelection: ProductSelectionIcon,
+    puzzle: PuzzleIcon,
+    reviewCards: ReviewCardsIcon,
+    reviewCarousel: ReviewCarouselIcon,
+    reviewSlider: ReviewSliderIcon,
+    templates: TemplatesIcon,
+    textEditorial: TextEditorialIcon,
 };
 
 export default function Icon({ name, size = 20, className = '', ...props }) {

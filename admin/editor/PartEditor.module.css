@@ -36,3 +36,15 @@
     gap: var(--space-1);
     color: var(--color-text-secondary);
 }
+
+.widgetOption {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.widgetOption span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

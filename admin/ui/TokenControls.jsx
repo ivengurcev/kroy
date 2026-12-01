@@ -105,7 +105,7 @@ export function SelectControl({ value = '', disabled = false, label, onChange, o
         return () => document.removeEventListener('pointerdown', close);
     }, [expanded]);
     useEffect(() => {
-        if (expanded) ref.current?.querySelector(`[id="${CSS.escape(`${id}-${active}`)}"]`)?.scrollIntoView?.({ block: 'nearest' });
+        if (expanded) ref.current?.ownerDocument.getElementById(`${id}-${active}`)?.scrollIntoView?.({ block: 'nearest' });
     }, [expanded, active, id]);
     function choose(index) {
         const option = choices[index];
