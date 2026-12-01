@@ -75,6 +75,7 @@ export default function auth({ AUTH_URL, CredentialsProvider }) {
                     id: token.id,
                     email: token.email,
                     is_superadmin: token.is_superadmin === true,
+                    sessionVersion: token.sessionVersion ?? 0,
                 };
                 return session;
             },

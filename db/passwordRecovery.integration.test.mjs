@@ -11,7 +11,7 @@ import auth, { hasAccess } from '../server/auth.mjs';
 
 after(() => pool.end());
 
-test('tenant password recovery and CLI password changes invalidate existing sessions', { timeout: 10_000 }, async (t) => {
+test('password recovery and CLI password changes revoke old sessions and restore protected access after sign-in', { timeout: 10_000 }, async (t) => {
     if (process.env.RUN_PASSWORD_RECOVERY_INTEGRATION_TESTS !== '1') {
         return t.skip('Requires an explicitly isolated password recovery database');
     }
@@ -40,6 +40,12 @@ test('tenant password recovery and CLI password changes invalidate existing sess
     const root = await createTestUser('root', true);
     const blocked = await createTestUser('blocked');
     const request = { req: { header: (name) => name === 'Host' ? hostname : undefined } };
+    const pageRoute = { path: '/admin', isPrivate: true };
+    const apiRequirements = { method: 'GET', private: true };
+    const assertProtectedAccess = async (session, token, allowed) => {
+        assert.equal(await hasAccess(session.user, pageRoute, request), allowed, 'protected page access');
+        assert.equal(await hasAccess({ session, token }, apiRequirements, request), allowed, 'protected API access');
+    };
     await pool.query('INSERT INTO domains (site_id, hostname) VALUES ($1, $2)', [site.id, hostname]);
     await pool.query(`INSERT INTO site_memberships (site_id, user_id, role)
         SELECT $1, id, 'admin' FROM users WHERE id = ANY($2::uuid[])`, [site.id, userIds]);
@@ -56,7 +62,9 @@ test('tenant password recovery and CLI password changes invalidate existing sess
     const legacy = { id, email, is_superadmin: false };
     const beforeReset = await jwt({ token: {}, user: await authorize({ email, password: originalPassword }) });
     assert.equal(beforeReset.sessionVersion, 0);
-    assert.equal((await (await readSession(legacy)).json()).user.id, id);
+    const legacySession = await (await readSession(legacy)).json();
+    assert.deepEqual(legacySession.user, { ...legacy, sessionVersion: 0 });
+    await assertProtectedAccess(legacySession, legacy, true);
 
     assert.equal(await issuePasswordReset(`missing-${email}`, site.id), null);
     assert.equal(await issuePasswordReset(email, otherSite.id), null);
@@ -107,8 +115,9 @@ test('tenant password recovery and CLI password changes invalidate existing sess
     assert.equal(await resetPassword(randomBytes(32).toString('base64url'), newPassword, site.id), false);
     assert.equal(await resetPassword('malformed', newPassword, site.id), false);
 
-    assert.equal((await (await readSession(beforeReset)).json()).user.id, id);
-    assert.equal(await hasAccess({ token: beforeReset }, {}, request), true);
+    const beforeResetSession = await (await readSession(beforeReset)).json();
+    assert.deepEqual(beforeResetSession.user, { ...legacy, sessionVersion: 0 });
+    await assertProtectedAccess(beforeResetSession, beforeReset, true);
     const valid = await issuePasswordReset(email, site.id);
     await pool.query("INSERT INTO site_memberships (site_id, user_id, role) VALUES ($1, $2, 'admin')", [otherSite.id, id]);
     assert.equal(await resetPassword(valid, newPassword, otherSite.id), false);
@@ -118,18 +127,18 @@ test('tenant password recovery and CLI password changes invalidate existing sess
     const consume = () => postPasswordReset(recoveryContext(hostname, { token: valid, password: newPassword }));
     assert.deepEqual((await Promise.all([consume(), consume()])).map((result) => result.status).sort(), [200, 400]);
     assert.equal(await resetPassword(valid, originalPassword, site.id), false);
-    for (const token of [legacy, beforeReset]) {
+    for (const [token, oldSession] of [[legacy, legacySession], [beforeReset, beforeResetSession]]) {
         const sessionResponse = await readSession(token);
         assert.equal(await sessionResponse.json(), null);
         assert.match(sessionResponse.headers.get('set-cookie'), /Max-Age=0/i);
-        assert.equal(await hasAccess({ token }, {}, request), false);
+        await assertProtectedAccess(oldSession, token, false);
     }
     assert.equal(await authorize({ email, password: originalPassword }), null);
     const afterReset = await jwt({ token: {}, user: await authorize({ email, password: newPassword }) });
     assert.equal(afterReset.sessionVersion, 1);
     const session = await (await readSession(afterReset)).json();
-    assert.deepEqual(session.user, legacy);
-    assert.equal(await hasAccess({ session, token: afterReset }, {}, request), true);
+    assert.deepEqual(session.user, { ...legacy, sessionVersion: 1 });
+    await assertProtectedAccess(session, afterReset, true);
     assert.deepEqual((await pool.query(`SELECT password_reset_token_hash, password_reset_expires_at
         FROM users WHERE id = $1`, [id])).rows[0], {
         password_reset_token_hash: null,
@@ -141,7 +150,12 @@ test('tenant password recovery and CLI password changes invalidate existing sess
     assert.equal(await changeUserPassword(email.toUpperCase(), cliPassword), true);
     assert.equal(await resetPassword(pending, originalPassword, site.id), false);
     assert.equal(await (await readSession(afterReset)).json(), null);
-    assert.ok(await authorize({ email, password: cliPassword }));
+    await assertProtectedAccess(session, afterReset, false);
+    assert.equal(await authorize({ email, password: newPassword }), null);
+    const afterCliChange = await jwt({ token: {}, user: await authorize({ email, password: cliPassword }) });
+    const cliSession = await (await readSession(afterCliChange)).json();
+    assert.deepEqual(cliSession.user, { ...legacy, sessionVersion: 2 });
+    await assertProtectedAccess(cliSession, afterCliChange, true);
     const rootToken = await jwt({ token: {}, user: await authorize({ email: root.email, password: originalPassword }) });
     assert.equal(await changeUserPassword(root.email, cliPassword), true);
     assert.equal(await (await readSession(rootToken)).json(), null);
