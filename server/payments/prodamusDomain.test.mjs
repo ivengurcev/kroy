@@ -16,3 +16,15 @@ test('payment links allow short payform.ru links or the configured form only and
         assert.throws(() => validatePaymentLink(link, 'example.payform.ru'));
     }
 });
+
+test('PF2 additionally allows the exact tiny.payform.ru host without relaxing URL validation', () => {
+    const formDomain = 'example.payform.ru';
+    const link = 'https://tiny.payform.ru/Ab12/';
+    assert.throws(() => validatePaymentLink(link, formDomain));
+    assert.equal(validatePaymentLink(link, formDomain, { pf2: true }), link);
+    for (const malformed of [
+        'http://tiny.payform.ru/Ab12/', 'https://tiny.payform.ru.evil.example/Ab12/',
+        'https://user@tiny.payform.ru/Ab12/', 'https://tiny.payform.ru:443/Ab12/',
+        'https://tiny.payform.ru/Ab12/?signature=secret', 'https://tiny.payform.ru/Ab12/#access',
+    ]) assert.throws(() => validatePaymentLink(malformed, formDomain, { pf2: true }));
+});

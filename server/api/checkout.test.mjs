@@ -67,15 +67,19 @@ test('refuses unavailable configurations without active provider or secret', asy
     }
 });
 
-test('PF2 checkout returns a signed browser URL using the stored price and keeps the response non-cacheable', async (t) => {
+test('PF2 checkout sends the stored price server-side and returns only the short link without caching', async (t) => {
     const active = { ...integration, settings: { ...integration.settings, pf2: true } };
     fixture(t, { active, sys: null });
-    t.mock.method(globalThis, 'fetch', () => assert.fail('PF2 must not call Prodamus from the server'));
+    const shortLink = 'https://tiny.payform.ru/Ab12/';
+    const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(shortLink));
     assert.equal((await getPaymentStatus(context())).value.enabled, true);
     const response = await postPaymentStart(context());
     assert.equal(response.status, 200);
     assert.equal(response.headers['Cache-Control'], 'no-store');
-    const url = new URL(response.value.url);
+    assert.deepEqual(response.value, { url: shortLink });
+    const [requestUrl, options] = fetch.mock.calls[0].arguments;
+    const url = new URL(requestUrl);
+    assert.equal(options.method, 'GET');
     assert.equal(url.hostname, integration.settings.payformDomain);
     assert.equal(url.searchParams.get('do'), 'link');
     assert.equal(url.searchParams.get('products[0][price]'), product.price);
@@ -84,6 +88,7 @@ test('PF2 checkout returns a signed browser URL using the stored price and keeps
     assert.ok(!url.href.includes(integration.settings.secretKey));
     fixture(t, { active, item: { ...product, price: '0.00' } });
     assert.equal((await postPaymentStart(context())).status, 400);
+    assert.equal(fetch.mock.callCount(), 1);
 });
 
 test('an independent merchant can create an order without a platform sys', async (t) => {

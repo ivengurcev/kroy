@@ -78,8 +78,9 @@ async function describeRejection(response, secretKey, signature, returnUrl) {
 }
 
 export async function createProdamusPaymentLink(product, settings, sys, order = null) {
-    const context = { operation: 'createProdamusPaymentLink', siteId: order?.siteId, orderId: order?.id };
     const pf2 = settings.pf2 === true;
+    const context = { operation: 'createProdamusPaymentLink', siteId: order?.siteId, orderId: order?.id,
+        ...(pf2 ? { protocol: 'pf2' } : {}) };
     if (typeof settings.secretKey !== 'string' || !settings.secretKey.trim() || (pf2 && settings.testMode)) {
         throw new PaymentError('Оплата временно недоступна.', 503);
     }
@@ -94,26 +95,23 @@ export async function createProdamusPaymentLink(product, settings, sys, order = 
         ...(settings.testMode ? { demo_mode: 1, _param_oysite_test: 1 } : {}),
     };
     const signature = signProdamusRequest(data, settings.secretKey);
-    const body = new URLSearchParams(Object.entries(data).filter(([key]) => key !== 'products'));
-    for (const [key, value] of Object.entries(data.products[0])) body.set(`products[0][${key}]`, String(value));
-    body.set('signature', signature);
-    if (pf2) {
-        log.info({ ...context, protocol: 'pf2' }, 'Prodamus payment link signed');
-        return `https://${domain}/?${body}`;
-    }
+    const params = new URLSearchParams(Object.entries(data).filter(([key]) => key !== 'products'));
+    for (const [key, value] of Object.entries(data.products[0])) params.set(`products[0][${key}]`, String(value));
+    params.set('signature', signature);
+    const endpoint = `https://${domain}/`;
     let response;
     let stage = 'request';
     try {
-        response = await fetch(`https://${domain}/`, {
-            method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString(),
+        response = await fetch(pf2 ? `${endpoint}?${params}` : endpoint, {
+            method: pf2 ? 'GET' : 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
+            ...(!pf2 ? { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() } : {}),
         });
         if (response.ok) {
             stage = 'response_body';
             const responseBody = await readResponseBody(response.body);
             stage = 'payment_url_validation';
             if (!responseBody) throw new Error('Payment response too large');
-            const link = validatePaymentLink(responseBody.toString('utf8').trim(), domain);
+            const link = validatePaymentLink(responseBody.toString('utf8').trim(), domain, { pf2 });
             const decodedLink = decodeURIComponent(link);
             if (decodedLink.includes(settings.secretKey) || decodedLink.toLowerCase().includes(signature)) throw new Error('Invalid payment response');
             log.info({ ...context, providerStatus: response.status }, 'Prodamus payment link created');

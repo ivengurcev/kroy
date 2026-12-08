@@ -6,12 +6,12 @@ export function normalizePayformDomain(value) {
     return domain;
 }
 
-export function validatePaymentLink(value, formDomain) {
+export function validatePaymentLink(value, formDomain, { pf2 = false } = {}) {
     if (typeof value !== 'string' || value.length > 4096 || /[\s\\]/.test(value)) throw new TypeError('Invalid payment link');
     const match = value.match(/^https:\/\/([^/?#]+)(?:[/?#]|$)/i);
     const url = new URL(value);
     if (!match || match[1].toLowerCase() !== url.hostname || url.username || url.password || url.port || url.hash
-        || ![normalizePayformDomain(formDomain), 'payform.ru'].includes(url.hostname)
+        || ![normalizePayformDomain(formDomain), 'payform.ru', ...(pf2 ? ['tiny.payform.ru'] : [])].includes(url.hostname)
         || [...url.searchParams.keys()].some((key) => key.toLowerCase() === 'signature')) {
         throw new TypeError('Invalid payment link');
     }

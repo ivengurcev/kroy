@@ -135,14 +135,14 @@ test('Hono logs route templates and isolates request context, including across a
     assert.deepEqual(await apiFailure.json(), { error: 'Internal server error' });
 });
 
-test('Prodamus logs sanitized provider rejections with request, site, and operation context', async (t) => {
+test('PF2 logs sanitized provider rejections with request, site, and operation context', async (t) => {
     const lines = [];
     const previousLevel = logger.level;
     logger.level = 'info';
     t.after(() => { logger.level = previousLevel; });
     t.mock.method(process.stderr, 'write', (line) => { lines.push(line); return true; });
-    const fetch = t.mock.method(globalThis, 'fetch', async (_url, { body }) => {
-        const signature = new URLSearchParams(body).get('signature');
+    const fetch = t.mock.method(globalThis, 'fetch', async (requestUrl) => {
+        const signature = new URL(requestUrl).searchParams.get('signature');
         return Response.json({
             error: {
                 code: 'PROVIDER_UNKNOWN_67',
@@ -150,13 +150,13 @@ test('Prodamus logs sanitized provider rejections with request, site, and operat
                 details: { 'products[0][price]': 'Amount needs a decimal point', customer_email: 'customer@example.org' },
             },
             unexpected: [{ note: `Echo merchant-key ${signature.toUpperCase()} RETURN_TOKEN Jane Buyer and +1 (202) 555-0123`,
-                customer_name: 'Jane Buyer' }],
+                customer_name: 'Jane Buyer', upstream: requestUrl }],
             token: 'ECHOED_PROVIDER_TOKEN',
         }, { status: 400 });
     });
     const createLink = () => withRequestLogContext({ requestId: 'payment-request' }, () => createProdamusPaymentLink(
         { id: 'product', name: 'Service', price: 10, type: 'service' },
-        { payformDomain: 'merchant.payform.ru', secretKey: 'merchant-key' },
+        { payformDomain: 'merchant.payform.ru', secretKey: 'merchant-key', pf2: true },
         '', { id: 'order-1', siteId: 'site-1', returnUrl: 'https://example.org/?oysite_order=RETURN_TOKEN' },
     ));
     const publicError = { message: 'Не удалось начать оплату. Попробуйте позже.', status: 502 };
@@ -165,12 +165,12 @@ test('Prodamus logs sanitized provider rejections with request, site, and operat
     const output = lines.join('');
     assert.match(output, /Prodamus payment link failed/);
     for (const safe of [
-        'payment-request', 'site-1', 'createProdamusPaymentLink', 'providerStatus', '400', 'providerDiagnostics',
+        'payment-request', 'site-1', 'createProdamusPaymentLink', 'pf2', 'providerStatus', '400', 'providerDiagnostics',
         'PROVIDER_UNKNOWN_67', 'The current account must enable invoice links.', 'Amount needs a decimal point', 'unexpected',
     ]) {
         assert.ok(output.includes(safe), `Expected ${safe} in provider log`);
     }
-    assert.doesNotMatch(output, /[a-f\d]{64}|ECHOED_PROVIDER_TOKEN|RETURN_TOKEN|merchant-key|customer@example\.org|Jane Buyer|555-0123/i);
+    assert.doesNotMatch(output, /[a-f\d]{64}|ECHOED_PROVIDER_TOKEN|RETURN_TOKEN|merchant-key|customer@example\.org|Jane Buyer|555-0123|merchant\.payform\.ru\/\?do=link/i);
 
     lines.length = 0;
     fetch.mock.mockImplementation(async () => new Response('{"invalid": NOT_JSON_PRIVATE_EXCERPT}', { status: 400 }));
