@@ -2,6 +2,9 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { normalizePayformDomain, validatePaymentLink } from './prodamusDomain.mjs';
 import PaymentError from './paymentError.mjs';
 
+const RESPONSE_LIMIT = 4096;
+const START_ERROR_MESSAGE = 'Не удалось начать оплату. Попробуйте позже.';
+
 function canonicalValues(value) {
     if (Array.isArray(value)) return value.map(canonicalValues);
     if (value && typeof value === 'object') {
@@ -15,9 +18,9 @@ export function signProdamusRequest(data, secretKey) {
     return createHmac('sha256', secretKey).update(canonical, 'utf8').digest('hex');
 }
 
-async function readPaymentLink(response) {
-    if (!response.ok || !response.body) throw new Error('Invalid payment response');
-    const reader = response.body.getReader();
+async function readResponseBody(body) {
+    if (!body) return Buffer.alloc(0);
+    const reader = body.getReader();
     const chunks = [];
     let length = 0;
     try {
@@ -25,12 +28,30 @@ async function readPaymentLink(response) {
             const { done, value } = await reader.read();
             if (done) break;
             length += value.length;
-            if (length > 4096) throw new Error('Payment response too large');
+            if (length > RESPONSE_LIMIT) return null;
             chunks.push(value);
         }
-        return Buffer.concat(chunks).toString('utf8').trim();
+        return Buffer.concat(chunks, length);
     } finally {
-        await reader.cancel().catch(() => {});
+        void reader.cancel().catch(() => {});
+        reader.releaseLock();
+    }
+}
+
+function isTimeout(error) {
+    return ['TimeoutError', 'AbortError'].includes(error?.name);
+}
+
+async function describeRejection(response) {
+    // A provider error can echo any part of the checkout request. Keep only metadata.
+    try {
+        const body = await readResponseBody(response.body);
+        if (!body) return { body: 'over_limit', limitBytes: RESPONSE_LIMIT };
+        const mediaType = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+        const format = ['application/json', 'text/html', 'text/plain'].includes(mediaType) ? mediaType : 'unknown';
+        return { body: body.length ? 'present' : 'empty', bodyBytes: body.length, format };
+    } catch (error) {
+        return { body: isTimeout(error) ? 'read_timeout' : 'read_failed' };
     }
 }
 
@@ -51,18 +72,34 @@ export async function createProdamusPaymentLink(product, settings, sys, order = 
     const body = new URLSearchParams(Object.entries(data).filter(([key]) => key !== 'products'));
     for (const [key, value] of Object.entries(data.products[0])) body.set(`products[0][${key}]`, String(value));
     body.set('signature', signature);
+    let response;
+    let stage = 'request';
     try {
-        const response = await fetch(`https://${domain}/`, {
+        response = await fetch(`https://${domain}/`, {
             method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString(),
         });
-        const link = validatePaymentLink(await readPaymentLink(response), domain);
-        const decodedLink = decodeURIComponent(link);
-        if (decodedLink.includes(settings.secretKey) || decodedLink.toLowerCase().includes(signature)) throw new Error('Invalid payment response');
-        return link;
+        if (response.ok) {
+            stage = 'response_body';
+            const responseBody = await readResponseBody(response.body);
+            stage = 'payment_url_validation';
+            if (!responseBody) throw new Error('Payment response too large');
+            const link = validatePaymentLink(responseBody.toString('utf8').trim(), domain);
+            const decodedLink = decodeURIComponent(link);
+            if (decodedLink.includes(settings.secretKey) || decodedLink.toLowerCase().includes(signature)) throw new Error('Invalid payment response');
+            console.info('[prodamus] payment link created', JSON.stringify({ status: response.status }));
+            return link;
+        }
     } catch (error) {
-        throw new PaymentError('Не удалось начать оплату. Попробуйте позже.', ['TimeoutError', 'AbortError'].includes(error.name) ? 504 : 502);
+        const timeout = isTimeout(error);
+        const reason = timeout ? 'timeout' : stage === 'payment_url_validation' ? 'invalid_payment_url' : 'network_failure';
+        console.error('[prodamus] payment link failed', JSON.stringify({ reason, stage, status: response?.status }));
+        throw new PaymentError(START_ERROR_MESSAGE, timeout ? 504 : 502);
     }
+
+    const details = await describeRejection(response);
+    console.error('[prodamus] payment link failed', JSON.stringify({ reason: 'provider_rejection', status: response.status, ...details }));
+    throw new PaymentError(START_ERROR_MESSAGE, 502);
 }
 
 export function verifyProdamusSignature(data, secretKey, signature) {
