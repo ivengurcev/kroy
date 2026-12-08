@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import styles from '../styles/SiteTheme.module.css';
-import PaymentResult from '../payments/PaymentResult.jsx';
 import SeparatorContext from './separatorContext.js';
 
 function getPaletteStyle(theme, palette) {
@@ -27,6 +26,4 @@ export function SiteTheme({ children, tokens, theme, className, ...attributes })
     return <SeparatorContext.Provider value={separator}><div {...attributes} className={className ? `${styles.theme} ${className}` : styles.theme} style={tokens ?? getPaletteStyle(theme, palette)}>{children}</div></SeparatorContext.Provider>;
 }
 
-export default function SiteRoot({ children, ...props }) {
-    return <SiteTheme {...props}><PaymentResult />{children}</SiteTheme>;
-}
+export default SiteTheme;

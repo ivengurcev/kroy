@@ -24,7 +24,7 @@ before(async () => {
                  export { default as SiteOrdersPage } from './admin/pages/SiteOrdersPage.jsx';
                  export { default as SiteReviewsPage } from './admin/pages/SiteReviewsPage.jsx';
                  export { Pagination, useListPage } from './admin/components/AdminList.jsx';
-                export { default as PaymentResult } from './site/payments/PaymentResult.jsx';
+                 export { default as OrderResultModal } from './site/payments/OrderResultModal.jsx';
                 export { default as SitePaymentsPage } from './admin/pages/SitePaymentsPage.jsx';
                 export { default as ActionFooter } from './admin/components/ActionFooter.jsx';
                 export { default as AdminPageShell } from './admin/components/AdminPageShell.jsx';
@@ -208,7 +208,7 @@ test('catalog without categories starts the uncategorized products request after
 
 test('orders and payment result render without browser globals and orders have standard SPA navigation', () => {
     assert.match(renderToString(createElement(components.SiteOrdersPage)), /Загрузка/);
-    assert.equal(renderToString(createElement(components.PaymentResult)), '');
+    assert.equal(renderToString(createElement(components.OrderResultModal)), '');
     const sidebar = renderToString(createElement(components.AdminSidebar, { pathname: '/admin/orders' }));
     assert.match(sidebar, /href="\/admin\/orders"[^>]*aria-current="page"/);
 });

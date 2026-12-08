@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Page from './Page.jsx';
-import SiteRoot, { SiteTheme } from './SiteRoot.jsx';
+import { SiteTheme } from './SiteRoot.jsx';
+import OrderResultModal from '../payments/OrderResultModal.jsx';
 import OysiteBranding from './OysiteBranding.jsx';
 import { footerBlock } from '../../shared/footerSettings.mjs';
 import { isStickyMenu, pageMenuContext, PAGE_MENU_ANCHOR_PREFIX } from '../../shared/pageMenu.mjs';
@@ -43,14 +44,13 @@ function renderPageFlow(groups, sources, anchorTargets, notFound, path, footer) 
     for (const { name, content, theme, tokens } of groups) {
         const writeChunk = (start, end, sticky = false) => {
             const key = `${name}-${start}${sticky ? '-sticky' : ''}`;
-            const Theme = name === 'page' && start === 0 && !sticky ? SiteRoot : SiteTheme;
             const blocks = content?.slice(start, end);
             const chunk = (
-                <Theme key={key} tokens={tokens} theme={theme}
+                <SiteTheme key={key} tokens={tokens} theme={theme}
                     data-menu-continuation={start > 0 || undefined}
                     data-menu-continues={end < content?.length || undefined}>
                     {blocks ? <Page key={path} content={blocks} anchorTargets={anchorTargets} {...sources} /> : notFound}
-                </Theme>
+                </SiteTheme>
             );
             // Keep the sticky box in the full page flow, outside the theme's inline-size container.
             (region ?? flow).push(sticky
@@ -210,5 +210,8 @@ export default function SiteApp({
             <Page content={[footerBlock(footer)]} parts={parts} widgets={widgets} contacts={contacts} />
         </SiteTheme>
         : <OysiteBranding key="branding" />;
-    return renderPageFlow(groups, sources, targets, notFound, currentPath, footerContent);
+    return [
+        ...renderPageFlow(groups, sources, targets, notFound, currentPath, footerContent),
+        <OrderResultModal key="order-result" tokens={tokens} theme={theme} />,
+    ];
 }

@@ -1,0 +1,105 @@
+.theme {
+    display: contents;
+}
+
+.content,
+.status {
+    display: grid;
+    gap: var(--site-space-3);
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.content {
+    gap: var(--site-space-6);
+    padding: 0 var(--site-space-2) var(--site-space-3);
+}
+
+.statusIcon {
+    display: grid;
+    place-items: center;
+    justify-self: center;
+    inline-size: var(--site-space-16);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    color: var(--site-color-accent);
+    background: var(--site-color-surface-soft);
+}
+
+.statusIcon[data-icon="check"] {
+    color: var(--site-color-success, var(--site-color-accent));
+    background: var(--site-color-success-soft, var(--site-color-surface-soft));
+}
+
+.statusIcon[data-icon="alert"] {
+    color: var(--site-color-danger, var(--site-color-text));
+    background: var(--site-color-danger-soft, var(--site-color-surface-soft));
+}
+
+.title {
+    margin: 0;
+    font: 600 var(--site-font-size-h3)/1.2 var(--site-font-heading);
+}
+
+.description,
+.testOrder,
+.number {
+    margin: 0;
+    color: var(--site-color-text-secondary);
+}
+
+.testOrder,
+.number {
+    font-size: var(--site-font-size-small);
+}
+
+.number {
+    display: grid;
+    gap: var(--site-space-1);
+    padding: var(--site-space-3);
+    border: var(--site-line-width) solid var(--site-color-border);
+    border-radius: var(--site-radius-base);
+    background: var(--site-color-surface-soft);
+}
+
+.number dd {
+    margin: 0;
+    color: var(--site-color-text);
+    font-weight: 600;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--site-space-2);
+}
+
+.primaryButton,
+.secondaryButton {
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    padding: var(--site-space-2) var(--site-space-4);
+    border: var(--site-line-width) solid var(--site-color-border);
+    border-radius: var(--site-radius-base);
+    color: var(--site-color-text);
+    background: var(--site-color-surface);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.primaryButton {
+    border-color: var(--site-color-accent);
+    color: var(--site-color-bg);
+    background: var(--site-color-accent);
+}
+
+.primaryButton:hover {
+    border-color: var(--site-color-accent-hover);
+    background: var(--site-color-accent-hover);
+}
+
+.secondaryButton:hover {
+    background: var(--site-color-surface-soft);
+}

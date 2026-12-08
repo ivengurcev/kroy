@@ -26,7 +26,12 @@ test('SiteApp switches page tokens on links and Back/Forward while footer keeps 
     const documentEvents = new Map();
     const windowEvents = new Map();
     const mediaEvents = new Map();
-    const location = { href: 'https://example.com/', origin: 'https://example.com', assign() { assert.fail('Unexpected full navigation'); } };
+    const location = {
+        href: 'https://example.com/',
+        origin: 'https://example.com',
+        get hash() { return new URL(this.href).hash; },
+        assign() { assert.fail('Unexpected full navigation'); },
+    };
     const media = { matches: true, addEventListener: (name, fn) => mediaEvents.set(name, fn), removeEventListener: (name) => mediaEvents.delete(name) };
     globalThis.__kroyAppearanceRuntime = runtime;
     globalThis.document = { addEventListener: (name, fn) => documentEvents.set(name, fn), removeEventListener: (name) => documentEvents.delete(name) };
@@ -44,14 +49,14 @@ test('SiteApp switches page tokens on links and Back/Forward while footer keeps 
         stdin: { contents: "export { default as SiteApp } from './site/runtime/SiteApp.jsx';", resolveDir: process.cwd() },
         bundle: true, write: false, format: 'esm', jsx: 'automatic',
         plugins: [{ name: 'appearance-unit', setup(builder) {
-            builder.onResolve({ filter: /^(react|react\/jsx-runtime)$|\/(Page|PaymentResult)\.jsx$|separatorContext\.js$|\.module\.css$/ }, ({ path }) => ({ path, namespace: 'unit' }));
+            builder.onResolve({ filter: /^(react|react\/jsx-runtime)$|\/(Page|OrderResultModal)\.jsx$|separatorContext\.js$|\.module\.css$/ }, ({ path }) => ({ path, namespace: 'unit' }));
             builder.onLoad({ filter: /./, namespace: 'unit' }, ({ path }) => {
                 if (path === 'react') return { contents: 'export const {useState,useEffect} = globalThis.__kroyAppearanceRuntime;' };
                 if (path === 'react/jsx-runtime') return { contents: 'export const Fragment = "fragment"; export const jsx = (type,props) => ({type,props}); export const jsxs = jsx;' };
                 if (path.endsWith('separatorContext.js')) return { contents: 'export default {Provider:"separator"};' };
                 if (path.endsWith('.css')) return { contents: 'export default {theme:"site-theme"};' };
-                if (path.endsWith('PaymentResult.jsx')) return { contents: 'export default function PaymentResult(){return {type:"payment-result",props:{}};}' };
-                if (path.endsWith('Page.jsx')) return { contents: 'export default ({content}) => content.map(({part}) => part === "@kroy/footer" ? {type:"footer",props:{}} : null);' };
+                if (path.endsWith('OrderResultModal.jsx')) return { contents: 'export default (props) => ({type:"order-result-modal",props});' };
+                if (path.endsWith('Page.jsx')) return { contents: 'export default ({content}) => content.map(({part}) => part === "@kroy/footer" ? {type:"footer",props:{children:{type:"a",props:{href:"https://oysite.ru"}}}} : null);' };
                 return { contents: 'export default function Component(){return null;}' };
             });
         } }],
@@ -80,8 +85,10 @@ test('SiteApp switches page tokens on links and Back/Forward while footer keeps 
         assert.equal(roots.length, 2);
         assert.deepEqual(roots[1].props.style, { ...theme.light, colorScheme: 'light' });
         assert.equal(nodes.filter(({ type }) => type === 'footer').length, 1);
-        assert.equal(nodes.filter(({ type }) => type === 'payment-result').length, 1);
-        assert.equal(nodes.filter(({ type, props }) => type === 'a' && props.href === 'https://oysite.ru/').length, 1);
+        const orderModals = nodes.filter(({ type }) => type === 'order-result-modal');
+        assert.equal(orderModals.length, 1);
+        assert.equal(orderModals[0].props.theme, theme);
+        assert.equal(nodes.filter(({ type, props }) => type === 'a' && /^https:\/\/oysite\.ru\/?$/.test(props.href)).length, 1);
         assert.deepEqual(nodes.find(({ type }) => type === 'separator').props.value, { src: '/global.svg', mimeType: 'image/svg+xml' });
         for (const effect of effects) effect();
         return root.props.style;
