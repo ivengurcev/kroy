@@ -41,6 +41,33 @@ test('currency is optional, RUB is accepted, and another currency is rejected', 
     assert.throws(() => normalizeWebhook(data, settings, signProdamusRequest(data, settings.secretKey)), /уведомление/i);
 });
 
+test('PF2 webhook example with a UUID provider order ID verifies and maps to the existing order event', () => {
+    const pf2 = { ...settings, pf2: true, secretKey: 'pf2-example-local-key' };
+    const data = {
+        date: '2026-06-08T16:12:16+03:00', order_id: '019ea75c-b41c-7b83-bddd-7369a7071f97',
+        order_num: payload.order_num, domain: pf2.payformDomain, sum: '201.00', currency: 'rub',
+        customer_phone: '89999999999', customer_email: 'email@domain.com', customer_extra: '...',
+        payment_type: 'SberPay', commission: '3.5', commission_sum: '7.04',
+        products: [{ name: 'Курс по водному поло', price: '201.00', quantity: '1', sum: '201.00' }],
+        payment_status: 'success', payment_status_description: 'Успешная оплата', payment_init: 'manual', attempt: '1',
+    };
+    const form = new URLSearchParams(Object.entries(data).filter(([key]) => key !== 'products'));
+    for (const [key, value] of Object.entries(data.products[0])) form.set(`products[0][${key}]`, value);
+    // The official PF2 HmacHelper signs this adapted webhook example with the fixture key.
+    const signature = 'dc5c7f3f1d00ff08e8aa8106d837d48fda9f9c89b124867a0cecf14256611857';
+    const event = normalizeWebhook(parseProdamusForm(form.toString()), pf2, signature);
+    assert.deepEqual(event, {
+        orderId: data.order_num, externalId: data.order_id, domain: data.domain, amount: '201.00', currency: 'RUB',
+        isTest: false, status: 'success', paidAt: '2026-06-08T13:12:16.000Z',
+        phone: data.customer_phone, email: data.customer_email, extra: data.customer_extra,
+    });
+    assert.throws(() => normalizeWebhook({ ...data, sum: '1.00' }, pf2, signature), { status: 403 });
+    for (const change of [{ domain: 'other.payform.ru' }, { payment_init: 'auto' }, { order_id: 'not-a-uuid' }]) {
+        const wrong = { ...data, ...change };
+        assert.throws(() => normalizeWebhook(wrong, pf2, signProdamusRequest(wrong, pf2.secretKey)), { status: 400 });
+    }
+});
+
 test('rejects duplicate form keys, prototype pollution and scalar/object collisions', () => {
     for (const form of ['sum=1&sum=2', '__proto__[polluted]=1', 'products=foo&products[0][price]=2', 'products[constructor][name]=bad']) {
         assert.throws(() => parseProdamusForm(form));

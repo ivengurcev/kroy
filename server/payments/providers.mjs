@@ -5,7 +5,7 @@ export class PaymentSettingsError extends Error {}
 function normalizeProdamusSettings(settings) {
     if (!settings || typeof settings !== 'object' || Array.isArray(settings)
         || !Object.hasOwn(settings, 'payformDomain')
-        || Object.keys(settings).some((key) => !['payformDomain', 'secretKey', 'testMode'].includes(key))) {
+        || Object.keys(settings).some((key) => !['payformDomain', 'secretKey', 'testMode', 'pf2'].includes(key))) {
         throw new PaymentSettingsError('Укажите адрес платёжной формы Prodamus.');
     }
     let payformDomain;
@@ -16,7 +16,13 @@ function normalizeProdamusSettings(settings) {
     }
     const secretKey = settings.secretKey?.trim();
     if (settings.testMode !== undefined && typeof settings.testMode !== 'boolean') throw new PaymentSettingsError('Некорректный режим оплаты.');
-    return { payformDomain, ...(secretKey ? { secretKey } : {}), ...(settings.testMode !== undefined ? { testMode: settings.testMode } : {}) };
+    if (settings.pf2 !== undefined && typeof settings.pf2 !== 'boolean') throw new PaymentSettingsError('Некорректный параметр PF2.');
+    if (settings.pf2 && settings.testMode) throw new PaymentSettingsError('Тестовый режим PF1 недоступен для Prodamus.Pay (PF2).');
+    return {
+        payformDomain, ...(secretKey ? { secretKey } : {}),
+        ...(settings.testMode !== undefined ? { testMode: settings.testMode } : {}),
+        ...(settings.pf2 !== undefined ? { pf2: settings.pf2 } : {}),
+    };
 }
 
 export const paymentProviders = {
@@ -30,7 +36,8 @@ export const paymentProviders = {
                 default: '', placeholder: 'example.payform.ru', readable: true,
             },
             secretKey: { label: 'Секретный ключ', type: 'password', required: false, default: '', readable: false },
-            testMode: { label: 'Тестовый режим (demo_mode)', type: 'checkbox', default: false, readable: true },
+            pf2: { label: 'Prodamus.Pay (PF2)', type: 'checkbox', default: false, readable: true },
+            testMode: { label: 'Тестовый режим PF1 (demo_mode)', type: 'checkbox', default: false, readable: true },
         },
         normalizeSettings: normalizeProdamusSettings,
     },

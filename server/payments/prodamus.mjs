@@ -12,6 +12,9 @@ function canonicalValues(value) {
     if (value && typeof value === 'object') {
         return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalValues(value[key])]));
     }
+    // Match strval() in the official HMAC helper, including for JSON callbacks.
+    if (value == null || value === false) return '';
+    if (value === true) return '1';
     return String(value);
 }
 
@@ -76,22 +79,28 @@ async function describeRejection(response, secretKey, signature, returnUrl) {
 
 export async function createProdamusPaymentLink(product, settings, sys, order = null) {
     const context = { operation: 'createProdamusPaymentLink', siteId: order?.siteId, orderId: order?.id };
-    if (typeof settings.secretKey !== 'string' || !settings.secretKey.trim()) {
+    const pf2 = settings.pf2 === true;
+    if (typeof settings.secretKey !== 'string' || !settings.secretKey.trim() || (pf2 && settings.testMode)) {
         throw new PaymentError('Оплата временно недоступна.', 503);
     }
     let domain;
     try { domain = normalizePayformDomain(settings.payformDomain); }
     catch { throw new PaymentError('Оплата временно недоступна.', 503); }
     const data = {
-        do: 'link', ...(sys?.trim() ? { sys: sys.trim() } : {}), currency: 'rub',
-        products: [{ name: product.name, price: product.price, quantity: 1, sku: product.id, type: product.type }],
-        ...(order ? { order_id: order.id, urlReturn: order.returnUrl, urlSuccess: order.returnUrl, payments_limit: 1 } : {}),
+        do: pf2 ? 'pay' : 'link', ...(sys?.trim() ? { sys: sys.trim() } : {}), currency: 'rub',
+        products: [{ name: product.name, price: product.price, quantity: 1, ...(!pf2 ? { sku: product.id, type: product.type } : {}) }],
+        ...(order ? { order_id: order.id, urlReturn: order.returnUrl, urlSuccess: order.returnUrl,
+            ...(!pf2 ? { payments_limit: 1 } : {}) } : {}),
         ...(settings.testMode ? { demo_mode: 1, _param_oysite_test: 1 } : {}),
     };
     const signature = signProdamusRequest(data, settings.secretKey);
     const body = new URLSearchParams(Object.entries(data).filter(([key]) => key !== 'products'));
     for (const [key, value] of Object.entries(data.products[0])) body.set(`products[0][${key}]`, String(value));
     body.set('signature', signature);
+    if (pf2) {
+        log.info({ ...context, protocol: 'pf2' }, 'Prodamus payment link signed');
+        return `https://${domain}/?${body}`;
+    }
     let response;
     let stage = 'request';
     try {

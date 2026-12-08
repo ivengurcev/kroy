@@ -110,13 +110,17 @@ test('orders: snapshot, tenant isolation, verified webhook, concurrent retries, 
         assert.equal((await getOrder(siteA, second.id)).payments[0].status, 'failed');
         assert.equal((await getOrder(siteA, second.id)).payments[0].externalId, null);
         assert.equal(await completeOrder(siteA, second.id), false);
-        const retrySuccess = { ...duplicate, order_id: '80003', payment_status: 'success' };
+        const retrySuccess = {
+            ...duplicate, order_id: '019ea75c-b41c-7b83-bddd-7369a7071f97',
+            payment_status: 'success', currency: 'rub', payment_init: 'manual',
+        };
+        assert.equal((await postProdamusWebhook(context(siteA, retrySuccess, signProdamusRequest(retrySuccess, settings.secretKey)))).status, 200);
         assert.equal((await postProdamusWebhook(context(siteA, retrySuccess, signProdamusRequest(retrySuccess, settings.secretKey)))).status, 200);
         const lateFailure = { ...canceled, payment_status: 'order_denied' };
         assert.equal((await postProdamusWebhook(context(siteA, lateFailure, signProdamusRequest(lateFailure, settings.secretKey)))).status, 200);
         const retriedOrder = await getOrder(siteA, second.id);
         assert.equal(retriedOrder.paymentStatus, 'paid');
-        assert.equal(retriedOrder.payments[0].externalId, '80003');
+        assert.equal(retriedOrder.payments[0].externalId, retrySuccess.order_id);
         assert.equal(retriedOrder.payments[0].status, 'succeeded');
         assert.equal((await pool.query("SELECT count(*)::int AS count FROM order_notifications WHERE order_id = $1", [second.id])).rows[0].count, 1);
         const notificationIds = [order.id, second.id];

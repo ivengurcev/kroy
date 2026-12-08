@@ -12,6 +12,39 @@ test('signature matches an independent HMAC vector with recursive key sorting, s
     assert.equal(JSON.stringify(data), snapshot);
 });
 
+test('signs the official PF2 JavaScript example payload like the published HmacHelper', () => {
+    const data = {
+        order_id: 'TEST-1001', customer_phone: '+79998887755', customer_email: 'test@example.com',
+        products: [{ name: 'Обучающие материалы', price: '2000', quantity: '1' }],
+        do: 'link', urlReturn: 'https://merchant.ru/return', urlSuccess: 'https://merchant.ru/success',
+        urlNotification: 'https://merchant.ru/api/prodamus/webhook',
+    };
+    // Both digests were generated with the PF2 documentation's downloadable hmac.js and this fixture key.
+    const key = 'pf2-example-local-key';
+    assert.equal(signProdamusRequest(data, key), '015e430d7213b714eadb9020ad77ba4c5e8714df9fe6511a64b6a1c1f0df4532');
+    assert.equal(signProdamusRequest({ data: [false, true, null, 1] }, key),
+        '781925d39a6daed517b058ebd02a735c114418b2757230646b82c333070dba19');
+});
+
+test('PF2 generates a signed GET URL with only the documented fields and no guessed sys', async (t) => {
+    t.mock.method(globalThis, 'fetch', () => assert.fail('PF2 navigation belongs to the browser'));
+    const pf2Settings = { ...settings, secretKey: 'pf2-example-local-key', pf2: true };
+    const order = { id: product.id, returnUrl: 'https://shop.example/?oysite_order=token' };
+    const url = new URL(await createProdamusPaymentLink(product, pf2Settings, undefined, order));
+    assert.equal(url.origin + url.pathname, 'https://example.payform.ru/');
+    assert.deepEqual(Object.fromEntries(url.searchParams), {
+        do: 'pay', currency: 'rub', order_id: order.id, urlReturn: order.returnUrl, urlSuccess: order.returnUrl,
+        'products[0][name]': product.name, 'products[0][price]': product.price, 'products[0][quantity]': '1',
+        signature: 'c2cb6160914f050ab2a1b79498fa6e22626e160104391b351cbdc39c1f95f877',
+    });
+    assert.ok(!url.href.includes(pf2Settings.secretKey));
+    const configured = new URL(await createProdamusPaymentLink(product, pf2Settings, ' assigned-code ', order));
+    assert.equal(configured.searchParams.get('sys'), 'assigned-code');
+    assert.notEqual(configured.searchParams.get('signature'), url.searchParams.get('signature'));
+    await assert.rejects(createProdamusPaymentLink(product, { ...pf2Settings, testMode: true }, undefined, order), { status: 503 });
+    await assert.rejects(createProdamusPaymentLink(product, { ...pf2Settings, payformDomain: 'example.org' }, undefined, order), { status: 503 });
+});
+
 test('posts exactly one signed position as documented form fields and returns a validated short link', async (t) => {
     t.mock.method(globalThis, 'fetch', async (url, options) => {
         assert.equal(url, 'https://example.payform.ru/');

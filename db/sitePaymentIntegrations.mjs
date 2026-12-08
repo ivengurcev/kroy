@@ -16,14 +16,16 @@ export async function getPaymentIntegrations(siteId) {
     return rows.map(mapIntegration);
 }
 
-export async function savePaymentIntegration(siteId, provider, settings) {
+export async function savePaymentIntegration(siteId, provider, settings, validateSettings) {
     const client = await pool.connect();
     try {
         await client.query('BEGIN');
         await client.query('SELECT id FROM sites WHERE id = $1 FOR UPDATE', [siteId]);
         const { rows: [current] } = await client.query('SELECT settings FROM site_payment_integrations WHERE site_id = $1 AND provider = $2', [siteId, provider]);
         const nextSettings = { ...current?.settings, ...settings };
-        if (nextSettings.secretKey) nextSettings.secretKey = encryptPaymentSecret(decryptPaymentSecret(nextSettings.secretKey));
+        if (nextSettings.secretKey) nextSettings.secretKey = decryptPaymentSecret(nextSettings.secretKey);
+        validateSettings?.(nextSettings);
+        if (nextSettings.secretKey) nextSettings.secretKey = encryptPaymentSecret(nextSettings.secretKey);
         const { rows: [saved] } = await client.query(
             `INSERT INTO site_payment_integrations (site_id, provider, settings)
              VALUES ($1, $2, $3::jsonb)

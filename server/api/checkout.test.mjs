@@ -57,6 +57,7 @@ test('refuses unavailable configurations without active provider or secret', asy
     for (const options of [
         { active: null }, { active: { ...integration, settings: { payformDomain: 'example.payform.ru' } } },
         { active: { ...integration, provider: 'unknown' } },
+        { active: { ...integration, settings: { ...integration.settings, pf2: true, testMode: true } } },
         { active: { ...integration, settings: { ...integration.settings, payformDomain: '127.0.0.1' } } },
     ]) {
         fixture(t, options);
@@ -64,6 +65,25 @@ test('refuses unavailable configurations without active provider or secret', asy
         assert.equal((await getPaymentStatus(context())).value.enabled, false);
         assert.equal((await postPaymentStart(context())).status, 503);
     }
+});
+
+test('PF2 checkout returns a signed browser URL using the stored price and keeps the response non-cacheable', async (t) => {
+    const active = { ...integration, settings: { ...integration.settings, pf2: true } };
+    fixture(t, { active, sys: null });
+    t.mock.method(globalThis, 'fetch', () => assert.fail('PF2 must not call Prodamus from the server'));
+    assert.equal((await getPaymentStatus(context())).value.enabled, true);
+    const response = await postPaymentStart(context());
+    assert.equal(response.status, 200);
+    assert.equal(response.headers['Cache-Control'], 'no-store');
+    const url = new URL(response.value.url);
+    assert.equal(url.hostname, integration.settings.payformDomain);
+    assert.equal(url.searchParams.get('do'), 'pay');
+    assert.equal(url.searchParams.get('products[0][price]'), product.price);
+    assert.match(url.searchParams.get('signature'), /^[a-f0-9]{64}$/);
+    assert.equal(url.searchParams.has('sys'), false);
+    assert.ok(!url.href.includes(integration.settings.secretKey));
+    fixture(t, { active, item: { ...product, price: '0.00' } });
+    assert.equal((await postPaymentStart(context())).status, 400);
 });
 
 test('an independent merchant can create an order without a platform sys', async (t) => {

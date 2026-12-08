@@ -13,7 +13,8 @@ async function sitePayments(siteId) {
 
 function paymentError(c, error) {
     if (error instanceof PaymentSettingsError) {
-        const field = /ключ/i.test(error.message) ? 'secretKey' : /режим/i.test(error.message) ? 'testMode' : 'payformDomain';
+        const field = /ключ/i.test(error.message) ? 'secretKey' : /режим/i.test(error.message) ? 'testMode'
+            : /PF2/.test(error.message) ? 'pf2' : 'payformDomain';
         return c.json({ error: error.message, fields: { [field]: error.message } }, 400);
     }
     apiLog.error({ err: error }, 'Failed to access site payment settings');
@@ -40,7 +41,7 @@ export async function patchSitePaymentSettings(c) {
         const settings = provider.normalizeSettings(body.settings);
         const site = await getCurrentSite(c);
         if (!site) return c.json({ error: 'Site not found' }, 404);
-        await savePaymentIntegration(site.id, provider.id, settings);
+        await savePaymentIntegration(site.id, provider.id, settings, provider.normalizeSettings);
         return c.json(await sitePayments(site.id));
     } catch (error) {
         return paymentError(c, error);

@@ -10,7 +10,9 @@ export function normalizeWebhook(data, settings, signature) {
         && !(isTest && verifyProdamusSignature(data, `${settings.secretKey}demo`, signature))) {
         throw new PaymentError('Неверная подпись.', 403);
     }
-    if (!isUuid(data.order_num) || !/^\d{1,30}$/.test(String(data.order_id))
+    // PF2 uses a UUID; PF1 callbacks for orders already in flight still use numeric IDs.
+    const pf2OrderId = isUuid(data.order_id);
+    if (!isUuid(data.order_num) || (!pf2OrderId && !/^\d{1,30}$/.test(String(data.order_id)))
         || !['success', 'order_canceled', 'order_denied'].includes(data.payment_status)
         || typeof data.sum !== 'string' || !/^\d{1,10}(?:\.\d{1,2})?$/.test(data.sum)
         || (data.currency !== undefined && (typeof data.currency !== 'string' || data.currency.toLowerCase() !== 'rub'))
@@ -30,7 +32,7 @@ export function normalizeWebhook(data, settings, signature) {
         if (typeof data[key] !== 'string' || data[key].length > max) throw new PaymentError('Некорректные контакты.', 400);
         return data[key];
     }
-    return { orderId: data.order_num, externalId: String(data.order_id), domain, amount, currency: 'RUB',
+    return { orderId: data.order_num, externalId: pf2OrderId ? data.order_id.toLowerCase() : String(data.order_id), domain, amount, currency: 'RUB',
         isTest, status: data.payment_status, paidAt: paidAt.toISOString(),
         phone: contact('customer_phone', 100), email: contact('customer_email', 320), extra: contact('customer_extra', 5000) };
 }

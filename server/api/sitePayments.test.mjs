@@ -47,14 +47,28 @@ test('private API lists registered providers, saves normalized settings and acti
     const initial = await getSitePayments(context());
     assert.equal(initial.status, 200);
     assert.equal(initial.value.providers.length, 1);
-    assert.deepEqual(initial.value.providers[0].settings, { payformDomain: '', testMode: false });
+    assert.deepEqual(initial.value.providers[0].settings, { payformDomain: '', pf2: false, testMode: false });
     const saved = await patchSitePaymentSettings(context('prodamus', { settings: { payformDomain: 'EXAMPLE.payform.ru', secretKey: 'TEST_KEY' } }));
     assert.equal(saved.status, 200);
-    assert.deepEqual(saved.value.providers[0].settings, { payformDomain: 'example.payform.ru', testMode: false });
+    assert.deepEqual(saved.value.providers[0].settings, { payformDomain: 'example.payform.ru', pf2: false, testMode: false });
     const active = await patchSitePaymentActivation(context('prodamus', { isActive: true }));
     assert.equal(active.value.providers[0].isActive, true);
     const disabled = await patchSitePaymentActivation(context('prodamus', { isActive: false }));
     assert.equal(disabled.value.providers[0].isActive, false);
+});
+
+test('PF2 settings reuse the existing integration and cannot inherit an enabled PF1 demo mode', async (t) => {
+    const payformDomain = 'example.payform.ru';
+    database(t, [{ provider: 'prodamus', settings: { payformDomain, testMode: true, secretKey: 'TEST_KEY' }, is_active: true }]);
+    const change = (settings) => patchSitePaymentSettings(context('prodamus', { settings: { payformDomain, ...settings } }));
+    const rejected = await change({ pf2: true });
+    assert.equal(rejected.status, 400);
+    assert.match(rejected.value.fields.testMode, /PF1/);
+    const saved = await change({ pf2: true, testMode: false });
+    assert.deepEqual(saved.value.providers[0].settings, { payformDomain, pf2: true, testMode: false });
+    assert.equal(saved.value.providers[0].fields.secretKey.configured, true);
+    assert.equal(saved.value.providers[0].isActive, true);
+    assert.equal((await change({ testMode: true })).status, 400);
 });
 
 test('rejects unknown providers, invalid settings, malformed bodies and non-boolean activation before persistence', async (t) => {
@@ -117,7 +131,7 @@ test('deleting a saved active secret deactivates the integration, never exposes 
         assert.equal(result.value.providers[0].fields.secretKey.configured, false);
         assert.equal(result.value.providers[0].settings.secretKey, undefined);
         assert.doesNotMatch(JSON.stringify(result), /PRIVATE_SENTINEL/);
-        assert.deepEqual(result.value.providers[0].settings, { payformDomain: 'example.payform.ru', testMode: false });
+        assert.deepEqual(result.value.providers[0].settings, { payformDomain: 'example.payform.ru', pf2: false, testMode: false });
     }
 });
 
