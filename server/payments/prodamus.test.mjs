@@ -33,9 +33,9 @@ test('PF2 generates a signed GET URL with only the documented fields and no gues
     const url = new URL(await createProdamusPaymentLink(product, pf2Settings, undefined, order));
     assert.equal(url.origin + url.pathname, 'https://example.payform.ru/');
     assert.deepEqual(Object.fromEntries(url.searchParams), {
-        do: 'pay', currency: 'rub', order_id: order.id, urlReturn: order.returnUrl, urlSuccess: order.returnUrl,
+        do: 'link', currency: 'rub', order_id: order.id, urlReturn: order.returnUrl, urlSuccess: order.returnUrl,
         'products[0][name]': product.name, 'products[0][price]': product.price, 'products[0][quantity]': '1',
-        signature: 'c2cb6160914f050ab2a1b79498fa6e22626e160104391b351cbdc39c1f95f877',
+        signature: 'ae57028e99f99df6bfe2545f0c04e4b6cc985faba851b15bb57b9381f6d3afb4',
     });
     assert.ok(!url.href.includes(pf2Settings.secretKey));
     const configured = new URL(await createProdamusPaymentLink(product, pf2Settings, ' assigned-code ', order));

@@ -77,7 +77,7 @@ test('PF2 checkout returns a signed browser URL using the stored price and keeps
     assert.equal(response.headers['Cache-Control'], 'no-store');
     const url = new URL(response.value.url);
     assert.equal(url.hostname, integration.settings.payformDomain);
-    assert.equal(url.searchParams.get('do'), 'pay');
+    assert.equal(url.searchParams.get('do'), 'link');
     assert.equal(url.searchParams.get('products[0][price]'), product.price);
     assert.match(url.searchParams.get('signature'), /^[a-f0-9]{64}$/);
     assert.equal(url.searchParams.has('sys'), false);

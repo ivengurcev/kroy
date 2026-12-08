@@ -87,7 +87,7 @@ export async function createProdamusPaymentLink(product, settings, sys, order = 
     try { domain = normalizePayformDomain(settings.payformDomain); }
     catch { throw new PaymentError('Оплата временно недоступна.', 503); }
     const data = {
-        do: pf2 ? 'pay' : 'link', ...(sys?.trim() ? { sys: sys.trim() } : {}), currency: 'rub',
+        do: 'link', ...(sys?.trim() ? { sys: sys.trim() } : {}), currency: 'rub',
         products: [{ name: product.name, price: product.price, quantity: 1, ...(!pf2 ? { sku: product.id, type: product.type } : {}) }],
         ...(order ? { order_id: order.id, urlReturn: order.returnUrl, urlSuccess: order.returnUrl,
             ...(!pf2 ? { payments_limit: 1 } : {}) } : {}),
