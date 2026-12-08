@@ -35,11 +35,11 @@ export default function Hero({ data, options = {} }) {
     return (
         <Section className={styles.heroContainer} fullBleed style={heroHeightStyle(options)} data-height-mode={heroHeightMode(options)}>
             <div className={`${styles.hero} ${photo ? '' : styles.withoutPhoto}`}>
-                <div
-                    className={`${styles.photo} ${photo ? '' : styles.photoEmpty}`}
-                    style={{ backgroundImage: photo ? `url(${JSON.stringify(photo)})` : 'none' }}
-                    aria-hidden="true"
-                />
+                {photo && (
+                    <div className={styles.photo} aria-hidden="true">
+                        <img className={styles.photoImage} src={photo} alt="" />
+                    </div>
+                )}
                 <div className={styles.inner}>
                     <div className={styles.content}>
                         {eyebrow && <p className={styles.eyebrow}>{eyebrow}</p>}

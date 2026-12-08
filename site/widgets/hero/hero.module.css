@@ -11,26 +11,31 @@
 }
 
 .photo {
-    position: absolute;
+    position: relative;
     z-index: -2;
-    inset: 0 0 0 auto;
-    width: 54%;
+    order: 2;
+    width: 100%;
+    height: clamp(220px, 72cqw, 420px);
     background-color: var(--site-color-surface-soft);
-    background-position: center top;
-    background-size: cover;
-    background-repeat: no-repeat;
+}
+
+.photoImage {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center top;
 }
 
 .photo::before {
     position: absolute;
     inset: 0;
     background: linear-gradient(
-        90deg,
-        var(--site-color-bg) 0%,
-        color-mix(in srgb, var(--site-color-bg) 78%, transparent) 6%,
-        transparent 31%
+        180deg,
+        transparent 55%,
+        color-mix(in srgb, var(--site-color-bg) 20%, transparent) 78%,
+        var(--site-color-bg) 100%
     );
-    left:-1px;
     content: '';
 }
 
@@ -144,22 +149,11 @@
 
 @container hero (max-width: 1100px) {
     .content { width: 62%; max-width: 610px; }
-    .photo { width: 58%; }
 }
 
 @container hero (max-width: 800px) {
     .hero { display: flex; height: auto; min-height: 0; max-height: none; overflow: visible; flex-direction: column; }
     .inner { display: contents; }
-    .photo { position: relative; inset: auto; order: 2; width: 100%; height: clamp(220px, 72cqw, 420px); background-position: center top; background-size: cover; }
-    .photoEmpty { display: none; }
-    .photo::before {
-        background: linear-gradient(
-            180deg,
-            transparent 55%,
-            color-mix(in srgb, var(--site-color-bg) 20%, transparent) 78%,
-            var(--site-color-bg) 100%
-        );
-    }
     .content { position: static; order: 1; width: auto; max-width: none; padding: var(--site-space-12) var(--site-page-gutter) var(--site-space-8); }
     .eyebrow { margin-bottom: var(--site-space-6); letter-spacing: .13em; }
     .caption { position: static; order: 4; width: auto; aspect-ratio: auto; margin: 0 var(--site-page-gutter) var(--site-space-8); padding: var(--site-space-4); }
@@ -172,7 +166,30 @@
 }
 
 @container hero (min-width: 801px) {
-    .photo { background-position: right center; background-size: auto 100%; }
+    .photo {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: max-content;
+        max-width: 100%;
+        height: 100%;
+    }
+
+    .photoImage {
+        width: auto;
+        max-width: 100%;
+        object-position: right center;
+    }
+
+    .photo::before {
+        background: linear-gradient(
+            90deg,
+            var(--site-color-bg) 0%,
+            color-mix(in srgb, var(--site-color-bg) 78%, transparent) 6%,
+            transparent 31%
+        );
+    }
+
     /* Keep the same composition while allowing enlarged or long copy to grow. */
     .hero { height: auto; max-height: none; overflow: visible; }
     .inner {
@@ -189,7 +206,6 @@
     .caption { position: static; grid-column: 2; align-self: end; width: 100%; min-width: 0; }
     .captionTitle { white-space: normal; overflow-wrap: anywhere; }
     .withoutPhoto .inner { min-height: 0; }
-    .withoutPhoto .photoEmpty { display: none; }
 }
 
 .heroContainer[data-height-mode='compact'] {
