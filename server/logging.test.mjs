@@ -141,26 +141,42 @@ test('Prodamus logs sanitized provider rejections with request, site, and operat
     logger.level = 'info';
     t.after(() => { logger.level = previousLevel; });
     t.mock.method(process.stderr, 'write', (line) => { lines.push(line); return true; });
-    t.mock.method(globalThis, 'fetch', async () => Response.json({
-        error: {
-            code: 'invalid_signature',
-            message: 'Invalid signature: ECHOED_SIGNATURE',
-            details: { 'products[0][price]': 'Required: ECHOED_PRICE', customer_email: 'customer@example.org' },
-        },
-        token: 'ECHOED_PROVIDER_TOKEN',
-    }, { status: 400 }));
-    await assert.rejects(withRequestLogContext({ requestId: 'payment-request' }, () => createProdamusPaymentLink(
+    const fetch = t.mock.method(globalThis, 'fetch', async (_url, { body }) => {
+        const signature = new URLSearchParams(body).get('signature');
+        return Response.json({
+            error: {
+                code: 'PROVIDER_UNKNOWN_67',
+                message: 'The current account must enable invoice links.',
+                details: { 'products[0][price]': 'Amount needs a decimal point', customer_email: 'customer@example.org' },
+            },
+            unexpected: [{ note: `Echo merchant-key ${signature.toUpperCase()} RETURN_TOKEN Jane Buyer and +1 (202) 555-0123`,
+                customer_name: 'Jane Buyer' }],
+            token: 'ECHOED_PROVIDER_TOKEN',
+        }, { status: 400 });
+    });
+    const createLink = () => withRequestLogContext({ requestId: 'payment-request' }, () => createProdamusPaymentLink(
         { id: 'product', name: 'Service', price: 10, type: 'service' },
         { payformDomain: 'merchant.payform.ru', secretKey: 'merchant-key' },
         '', { id: 'order-1', siteId: 'site-1', returnUrl: 'https://example.org/?oysite_order=RETURN_TOKEN' },
-    )), { message: 'Не удалось начать оплату. Попробуйте позже.', status: 502 });
+    ));
+    const publicError = { message: 'Не удалось начать оплату. Попробуйте позже.', status: 502 };
+    await assert.rejects(createLink(), publicError);
 
     const output = lines.join('');
     assert.match(output, /Prodamus payment link failed/);
-    for (const safe of ['payment-request', 'site-1', 'createProdamusPaymentLink', 'providerStatus', '400', 'invalid_signature', 'products[].price', 'Required field']) {
+    for (const safe of [
+        'payment-request', 'site-1', 'createProdamusPaymentLink', 'providerStatus', '400', 'providerDiagnostics',
+        'PROVIDER_UNKNOWN_67', 'The current account must enable invoice links.', 'Amount needs a decimal point', 'unexpected',
+    ]) {
         assert.ok(output.includes(safe), `Expected ${safe} in provider log`);
     }
-    assert.doesNotMatch(output, /ECHOED_SIGNATURE|ECHOED_PRICE|ECHOED_PROVIDER_TOKEN|RETURN_TOKEN|merchant-key|customer@example\.org/);
+    assert.doesNotMatch(output, /[a-f\d]{64}|ECHOED_PROVIDER_TOKEN|RETURN_TOKEN|merchant-key|customer@example\.org|Jane Buyer|555-0123/i);
+
+    lines.length = 0;
+    fetch.mock.mockImplementation(async () => new Response('{"invalid": NOT_JSON_PRIVATE_EXCERPT}', { status: 400 }));
+    await assert.rejects(createLink(), publicError);
+    assert.match(lines.join(''), /jsonParseFailed.*true/);
+    assert.doesNotMatch(lines.join(''), /NOT_JSON_PRIVATE_EXCERPT/);
 });
 
 test('notification logs use the queued order site rather than the webhook site that woke the dispatcher', async (t) => {

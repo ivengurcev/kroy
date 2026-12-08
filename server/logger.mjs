@@ -7,7 +7,9 @@ const requestContext = new AsyncLocalStorage();
 const REDACTED = '[redacted]';
 const sensitiveField = /authorization|cookie|credentials?|password|passphrase|secret|signature|token|apikey|accesskey|privatekey|^(?:auth|authkey|pass|sign|user|username|databaseurl|connectionstring|dsn|smtpkeyid|headers|rawheaders|request|response|req|res|body|payload|query|searchparams|paymentlink|paymenturl|returnurl|urlreturn|urlsuccess|email|customeremail|customerphone|session|sessionid)$/;
 const labeledSecret = /\b(?:authorization|proxy[-_ ]?authorization|(?:set[-_ ]?)?cookie)["']?\s*[:=][^\r\n]*/gi;
-const secretAssignment = /(["']?\b[\w-]*(?:password|passphrase|secret|credentials?|token|signature|api[-_]?key|oysite_order|connection_?string|database_?url)[\w-]*["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}\]]+)/gi;
+const secretAssignment = /(["']?\b[\w-]*(?:password|passphrase|secret|credentials?|token|signature|api[-_]?key|oysite_order|connection_?string|database_?url)[\w-]*["']?\s*[:=]\s*)(?:\[redacted\]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}\]]+)/gi;
+const personalField = /^(?:(?:customer|buyer|payer|client|recipient|cardholder)(?:name|fullname|firstname|lastname|middlename|surname|patronymic|phone|mobile|email|address|extra|data|info)?|name|fullname|firstname|lastname|middlename|surname|patronymic|fio|phone(?:number)?|mobile|email(?:address)?|address|billingaddress|shippingaddress|passport(?:number)?|birthdate|dateofbirth|card(?:number|holder)?|cvv|cvc|inn|taxid)$/;
+const labeledPersonalData = /((?:\b(?:(?:full[ _-]?|first[ _-]?|last[ _-]?)?name|surname|(?:customer|buyer|payer|client|recipient)[ _-]?(?:name|address|phone|email)|phone|email|address|passport|birth[ _-]?date|date[ _-]?of[ _-]?birth|cvv|cvc)\b|ФИО|адрес|паспорт|дата рождения|телефон)["']?\s*[:=]\s*)(?:\[redacted\]|"[^"\r\n]*"|'[^'\r\n]*'|[^;\r\n}\]]+)/giu;
 
 export function withRequestLogContext(context, callback) {
     return requestContext.run(context, callback);
@@ -18,22 +20,31 @@ export function setRequestLogContext(fields) {
     if (context) Object.assign(context, fields);
 }
 
-export function createLogger({
-    level = process.env.LOG_LEVEL,
-    development = process.env.NODE_ENV === 'development',
-    stdout = process.stdout,
-    stderr = process.stderr,
-} = {}) {
-    let databasePassword;
-    try { databasePassword = decodeURIComponent(new URL(process.env.DATABASE_URL).password); }
-    catch { /* The database can be configured without a connection URL. */ }
-    const knownSecrets = [...new Set([
-        process.env.AUTH_SECRET, process.env.PAYMENT_ENCRYPTION_KEY,
-        process.env.SMTP_KEY_ID, process.env.SMTP_KEY_SECRET, process.env.PGPASSWORD, databasePassword,
-    ].filter(Boolean))].sort((a, b) => b.length - a.length);
+function fieldName(field) {
+    return field.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+export function sanitizeLogData(data, { secrets = [], personalData = false } = {}) {
+    const privateValues = new Set(secrets.filter(Boolean));
+    if (personalData) {
+        // A provider can repeat a contact value from a structured field inside its message.
+        function collect(value, personal = false, depth = 0) {
+            if (depth >= 16) return;
+            if (value && typeof value === 'object') {
+                for (const [field, item] of Object.entries(value)) {
+                    collect(item, personal || personalField.test(fieldName(field)), depth + 1);
+                }
+            } else if (personal && typeof value === 'string' && value.trim().length >= 3) {
+                privateValues.add(value.trim());
+            }
+        }
+        collect(data);
+    }
+
+    const literals = [...privateValues].sort((a, b) => b.length - a.length);
 
     function redactText(text) {
-        return knownSecrets.reduce((value, secret) => value.replaceAll(secret, REDACTED), text)
+        const redacted = literals.reduce((value, secret) => value.replaceAll(secret, REDACTED), text)
             .replace(labeledSecret, REDACTED)
             .replace(secretAssignment, `$1${REDACTED}`)
             .replace(/\b(?:Bearer|Basic)\s+[^\s,;]+/gi, REDACTED)
@@ -42,6 +53,11 @@ export function createLogger({
             .replace(/\b[a-f\d]{64}\b/gi, REDACTED)
             .replace(/(?<![\w-])[A-Za-z\d_-]{43}(?![\w-])/g, REDACTED)
             .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+\b/g, REDACTED);
+        if (!personalData) return redacted;
+        return redacted.replace(labeledPersonalData, `$1${REDACTED}`)
+            .replace(/(?:\/\/)?\b(?:[\w-]+\.)?payform\.ru\/[^\s<>"'`]+/gi, REDACTED)
+            .replace(/[\p{L}\d.!#$%&'*+/=?^_`{|}~-]+@[\p{L}\d-]+(?:\.[\p{L}\d-]+)+/gu, REDACTED)
+            .replace(/(?<![\w\d])\+?\d(?:[ ().-]*\d){9,18}(?!\d)/g, REDACTED);
     }
 
     function sanitize(value, ancestors = new Set(), depth = 0) {
@@ -60,12 +76,33 @@ export function createLogger({
                 errors: value instanceof AggregateError ? value.errors : undefined,
             }, next, depth + 1);
         }
-        return Object.fromEntries(Object.entries(value).map(([field, item]) => [
-            redactText(field),
-            sensitiveField.test(field.toLowerCase().replace(/[^a-z0-9]/g, ''))
-                ? REDACTED : sanitize(item, next, depth + 1),
-        ]));
+        return Object.fromEntries(Object.entries(value).map(([field, item]) => {
+            const name = fieldName(field);
+            return [
+                redactText(field),
+                sensitiveField.test(name) || (personalData && personalField.test(name))
+                    ? REDACTED : sanitize(item, next, depth + 1),
+            ];
+        }));
     }
+
+    return sanitize(data);
+}
+
+export function createLogger({
+    level = process.env.LOG_LEVEL,
+    development = process.env.NODE_ENV === 'development',
+    stdout = process.stdout,
+    stderr = process.stderr,
+} = {}) {
+    let databasePassword;
+    try { databasePassword = decodeURIComponent(new URL(process.env.DATABASE_URL).password); }
+    catch { /* The database can be configured without a connection URL. */ }
+    const secrets = [
+        process.env.AUTH_SECRET, process.env.PAYMENT_ENCRYPTION_KEY,
+        process.env.SMTP_KEY_ID, process.env.SMTP_KEY_SECRET, process.env.PGPASSWORD, databasePassword,
+    ];
+    const sanitize = (value) => sanitizeLogData(value, { secrets });
 
     // Pino serializes child bindings separately from the per-record formatters.
     function protectBindings(instance) {
@@ -79,7 +116,7 @@ export function createLogger({
     }
 
     function safeMessage(message, args) {
-        return redactText(formatMessage(message, ...args.map((value) => sanitize(value))));
+        return sanitize(formatMessage(message, ...args.map((value) => sanitize(value))));
     }
 
     const format = development ? pretty.prettyFactory({ colorize: Boolean(stdout.isTTY) }) : null;

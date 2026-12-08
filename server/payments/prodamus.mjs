@@ -1,8 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { normalizePayformDomain, validatePaymentLink } from './prodamusDomain.mjs';
 import PaymentError from './paymentError.mjs';
-import { describeRejectionJson } from './prodamusRejection.mjs';
-import { logger } from '../logger.mjs';
+import { logger, sanitizeLogData } from '../logger.mjs';
 
 const log = logger.child({ module: 'payments', provider: 'prodamus' });
 const RESPONSE_LIMIT = 4096;
@@ -45,19 +44,34 @@ function isTimeout(error) {
     return ['TimeoutError', 'AbortError'].includes(error?.name);
 }
 
-async function describeRejection(response) {
+async function describeRejection(response, secretKey, signature, returnUrl) {
+    let body;
     try {
-        const body = await readResponseBody(response.body);
-        if (!body) return { body: 'over_limit', limitBytes: RESPONSE_LIMIT };
-        const mediaType = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
-        const format = ['application/json', 'text/html', 'text/plain'].includes(mediaType) ? mediaType : 'unknown';
-        return {
-            body: body.length ? 'present' : 'empty', bodyBytes: body.length, format,
-            ...describeRejectionJson(body),
-        };
+        body = await readResponseBody(response.body);
     } catch (error) {
-        return { body: isTimeout(error) ? 'read_timeout' : 'read_failed' };
+        return { bodyState: isTimeout(error) ? 'read_timeout' : 'read_failed' };
     }
+    if (!body) return { bodyState: 'over_limit', limitBytes: RESPONSE_LIMIT };
+    const mediaType = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+    const format = ['application/json', 'text/html', 'text/plain'].includes(mediaType) ? mediaType : 'unknown';
+    const details = { bodyState: body.length ? 'present' : 'empty', bodyBytes: body.length, format };
+    if (!body.length) return details;
+
+    let diagnostic;
+    try { diagnostic = JSON.parse(body.toString('utf8')); }
+    catch {
+        // JSON.parse can include an excerpt of the provider body in its exception message.
+        return { ...details, jsonParseFailed: true };
+    }
+
+    let orderToken;
+    if (returnUrl) {
+        try { orderToken = new URL(returnUrl).searchParams.get('oysite_order'); }
+        catch { /* The return URL is part of the existing request, not a diagnostics prerequisite. */ }
+    }
+    const secrets = [secretKey, signature, signature.toUpperCase(), orderToken].filter(Boolean)
+        .flatMap((value) => [value, encodeURIComponent(value.toWellFormed())]);
+    return { ...details, providerDiagnostics: sanitizeLogData(diagnostic, { secrets, personalData: true }) };
 }
 
 export async function createProdamusPaymentLink(product, settings, sys, order = null) {
@@ -104,8 +118,8 @@ export async function createProdamusPaymentLink(product, settings, sys, order = 
         throw new PaymentError(START_ERROR_MESSAGE, timeout ? 504 : 502);
     }
 
-    const { body: bodyState, ...details } = await describeRejection(response);
-    log.error({ ...context, reason: 'provider_rejection', providerStatus: response.status, bodyState, ...details }, 'Prodamus payment link failed');
+    const details = await describeRejection(response, settings.secretKey, signature, order?.returnUrl);
+    log.error({ ...context, reason: 'provider_rejection', providerStatus: response.status, ...details }, 'Prodamus payment link failed');
     throw new PaymentError(START_ERROR_MESSAGE, 502);
 }
 
