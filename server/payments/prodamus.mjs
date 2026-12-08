@@ -2,7 +2,9 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { normalizePayformDomain, validatePaymentLink } from './prodamusDomain.mjs';
 import PaymentError from './paymentError.mjs';
 import { describeRejectionJson } from './prodamusRejection.mjs';
+import { logger } from '../logger.mjs';
 
+const log = logger.child({ module: 'payments', provider: 'prodamus' });
 const RESPONSE_LIMIT = 4096;
 const START_ERROR_MESSAGE = 'Не удалось начать оплату. Попробуйте позже.';
 
@@ -59,6 +61,7 @@ async function describeRejection(response) {
 }
 
 export async function createProdamusPaymentLink(product, settings, sys, order = null) {
+    const context = { operation: 'createProdamusPaymentLink', siteId: order?.siteId, orderId: order?.id };
     if (typeof settings.secretKey !== 'string' || !settings.secretKey.trim()) {
         throw new PaymentError('Оплата временно недоступна.', 503);
     }
@@ -90,18 +93,19 @@ export async function createProdamusPaymentLink(product, settings, sys, order = 
             const link = validatePaymentLink(responseBody.toString('utf8').trim(), domain);
             const decodedLink = decodeURIComponent(link);
             if (decodedLink.includes(settings.secretKey) || decodedLink.toLowerCase().includes(signature)) throw new Error('Invalid payment response');
-            console.info('[prodamus] payment link created', JSON.stringify({ status: response.status }));
+            log.info({ ...context, providerStatus: response.status }, 'Prodamus payment link created');
             return link;
         }
     } catch (error) {
         const timeout = isTimeout(error);
         const reason = timeout ? 'timeout' : stage === 'payment_url_validation' ? 'invalid_payment_url' : 'network_failure';
-        console.error('[prodamus] payment link failed', JSON.stringify({ reason, stage, status: response?.status }));
+        // Fetch and URL parsing errors can embed the signed request or provider URL.
+        log.error({ ...context, reason, stage, providerStatus: response?.status }, 'Prodamus payment link failed');
         throw new PaymentError(START_ERROR_MESSAGE, timeout ? 504 : 502);
     }
 
-    const details = await describeRejection(response);
-    console.error('[prodamus] payment link failed', JSON.stringify({ reason: 'provider_rejection', status: response.status, ...details }));
+    const { body: bodyState, ...details } = await describeRejection(response);
+    log.error({ ...context, reason: 'provider_rejection', providerStatus: response.status, bodyState, ...details }, 'Prodamus payment link failed');
     throw new PaymentError(START_ERROR_MESSAGE, 502);
 }
 

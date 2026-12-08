@@ -21,6 +21,6 @@ export async function startPayment(siteId, productId, origin) {
     const settings = getPaymentProvider(integration.provider).normalizeSettings(integration.settings);
     const order = await createOrder(siteId, productId, { ...integration, settings }, origin);
     return createProdamusPaymentLink(order.product, settings, process.env.PRODAMUS_SYS, {
-        id: order.id, returnUrl: `${origin}/?oysite_order=${order.token}`,
+        id: order.id, siteId, returnUrl: `${origin}/?oysite_order=${order.token}`,
     });
 }

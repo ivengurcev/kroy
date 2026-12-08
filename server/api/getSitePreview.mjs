@@ -1,4 +1,5 @@
 import { pool } from '../../db/client.mjs';
+import { apiLog } from '../apiDiagnostics.mjs';
 import { getSiteTheme } from '../../db/siteThemes.mjs';
 import { getPageTheme } from '../../site/themes/themeRegistry.mjs';
 import getCurrentSite from './siteContext.mjs';
@@ -100,7 +101,7 @@ export default async function getSitePreview(c) {
         });
     } catch (error) {
         await client?.query('ROLLBACK').catch(() => {});
-        console.error('Failed to load site preview', error);
+        apiLog.error({ err: error }, 'Failed to load site preview');
         return c.json({ error: 'Internal server error' }, 500);
     } finally {
         client?.release();

@@ -2,6 +2,9 @@ import { findUserByEmail } from '../db/users.mjs';
 import { verifyPassword } from '../db/passwords.mjs';
 import { pool } from '../db/client.mjs';
 import getHostname from './api/getHostname.mjs';
+import { logger, setRequestLogContext } from './logger.mjs';
+
+const log = logger.child({ module: 'auth' });
 
 async function authorize(credentials) {
     if (typeof credentials?.email !== 'string' || !credentials.email.trim()
@@ -33,13 +36,14 @@ export async function hasAccess(authUser, requirements, c) {
 
     const hostname = c && getHostname(c);
     if (!hostname) return false;
-    const { rowCount } = await pool.query(
-        `SELECT 1
+    const { rowCount, rows } = await pool.query(
+        `SELECT sm.site_id
          FROM site_memberships sm
          JOIN domains d ON d.site_id = sm.site_id
          WHERE sm.user_id = $1 AND sm.role = 'admin' AND d.hostname = $2`,
         [user.id, hostname],
     );
+    if (rows?.[0]) setRequestLogContext({ siteId: rows[0].site_id });
     return rowCount > 0;
 }
 
@@ -81,8 +85,8 @@ export default function auth({ AUTH_URL, CredentialsProvider }) {
             },
         },
         logger: {
-            error(error) { console.error('Ошибка авторизации Auth.js:', error.type ?? 'Unknown'); },
-            warn(code) { console.warn('Предупреждение конфигурации Auth.js:', code); },
+            error(error) { log.error({ err: error, authErrorType: error.type, operation: 'authJs' }, 'Ошибка авторизации Auth.js'); },
+            warn(code) { log.warn({ code, operation: 'authJs' }, 'Предупреждение конфигурации Auth.js'); },
             debug() {},
         },
     };

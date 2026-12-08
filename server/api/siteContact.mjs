@@ -1,4 +1,5 @@
 import { getSiteContacts, normalizeSiteContacts, setSiteContacts } from '../../db/siteContacts.mjs';
+import { apiLog } from '../apiDiagnostics.mjs';
 import getCurrentSite from './siteContext.mjs';
 import { normalizeSocialLink } from '../../shared/socialLinks.mjs';
 import { isValidContactEmail } from '../../shared/contactLinks.mjs';
@@ -40,7 +41,7 @@ export async function patchSiteContactSettings(c) {
             }
             return c.json({ error: 'Проверьте ссылки социальных сетей', fields }, 400);
         }
-        console.error('Failed to save site contact settings', error);
+        apiLog.error({ err: error }, 'Failed to save site contact settings');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }

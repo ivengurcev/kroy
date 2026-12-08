@@ -29,6 +29,7 @@ services:
     environment:
       HOME: /tmp/kroy-home
       NODE_ENV: development
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
       DATABASE_URL: postgres://kroy:kroy-local@db:5432/kroy?sslmode=disable
       AUTH_SECRET: "${KROY_DEV_AUTH_SECRET:-kroy-compose-development-secret}"
       PAYMENT_ENCRYPTION_KEY: "${PAYMENT_ENCRYPTION_KEY:-kroy-compose-development-payment-secret}"

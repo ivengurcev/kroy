@@ -1,4 +1,7 @@
 import nodemailer from 'nodemailer';
+import { logger } from '../logger.mjs';
+
+const log = logger.child({ module: 'email' });
 
 const {
     SMTP_HOST = 'postbox.cloud.yandex.net',
@@ -28,7 +31,7 @@ export class EmailDeliveryError extends Error {}
 
 export function isEmailConfigured() {
     if (!transport && (credentials.some(Boolean) || !validPort)) {
-        console.error('[email] Set SMTP_KEY_ID, SMTP_KEY_SECRET, MAIL_FROM and a valid SMTP_PORT');
+        log.error({ operation: 'configureEmail' }, 'Set SMTP_KEY_ID, SMTP_KEY_SECRET, MAIL_FROM and a valid SMTP_PORT');
     }
     return Boolean(transport);
 }

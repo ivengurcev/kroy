@@ -1,4 +1,5 @@
 import { getSiteTheme, setSiteTheme } from "../../db/siteThemes.mjs";
+import { apiLog } from '../apiDiagnostics.mjs';
 import getCurrentSite from "./siteContext.mjs";
 import { getThemeEditorModel, listThemes, normalizeThemeOverrides, getPageTheme } from "../../site/themes/themeRegistry.mjs";
 import { getAllTokenMetadata } from "../../site/themes/tokenMetadata.mjs";
@@ -20,7 +21,7 @@ export async function getSiteThemeSettings(c) {
     };
     return c.json({ themes: themeDetails(), metadata: getAllTokenMetadata(), settings, theme: getPageTheme(settings) });
   } catch (error) {
-    console.error("Failed to load site theme", error);
+    apiLog.error({ err: error }, 'Failed to load site theme');
     return c.json({ error: "Internal server error" }, 500);
   }
 }
@@ -56,7 +57,7 @@ export async function patchSiteTheme(c) {
     if (/Некоррект|Неизвестный/.test(error.message)) {
       return c.json({ error: error.message }, 400);
     }
-    console.error("Failed to save site theme", error);
+    apiLog.error({ err: error }, 'Failed to save site theme');
     return c.json({ error: "Internal server error" }, 500);
   }
 }

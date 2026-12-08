@@ -1,4 +1,6 @@
 import partCatalog from '../../dist/kroy/parts.json' with { type: 'json' };
+import { apiLog } from '../apiDiagnostics.mjs';
+import { setRequestLogContext } from '../logger.mjs';
 import widgetCatalog from '../../dist/kroy/widgets.json' with { type: 'json' };
 import { pool } from '../../db/client.mjs';
 import { listPageTemplates, templateColumns } from '../../db/pageTemplates.mjs';
@@ -46,6 +48,7 @@ async function write(c, operation) {
             [getHostname(c)],
         );
         if (!site) reject(404, 'Сайт не найден');
+        setRequestLogContext({ siteId: site.id });
         const { value, status = 200 } = await operation(client, site);
         await client.query('COMMIT');
         return status === 204 ? c.body(null, 204) : c.json(value, status);
@@ -55,7 +58,7 @@ async function write(c, operation) {
         if (error.constraint === 'page_templates_site_name_key') {
             return c.json({ error: 'Имя шаблона занято', fields: { name: 'Выберите другое имя' } }, 409);
         }
-        console.error('Failed to save page layout', error);
+        apiLog.error({ err: error }, 'Failed to save page layout');
         return c.json({ error: 'Не удалось сохранить изменения' }, 500);
     } finally {
         client?.release();

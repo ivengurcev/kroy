@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { pool } from '../../db/client.mjs';
 import getHostname from './getHostname.mjs';
 import { getSitePublicationState } from './sitePublicationState.mjs';
+import { logger, setRequestLogContext } from '../logger.mjs';
 
+const log = logger.child({ module: 'publication' });
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ACTIVE_STATUSES = new Set(['building', 'publishing']);
 const OUTPUT_LIMIT = 4096;
@@ -48,6 +50,7 @@ async function getCurrentSite(c) {
         [hostname],
     );
 
+    if (site) setRequestLogContext({ siteId: site.id });
     return site ?? null;
 }
 
@@ -90,7 +93,7 @@ async function runPublication(site, job) {
         job.message = 'Сайт опубликован.';
         job.releaseId = output.match(/Опубликован релиз (\d{17})/)?.[1];
     } catch (error) {
-        console.error('Site publication failed', error);
+        log.error({ err: error, siteId: site.id, operation: 'runPublication' }, 'Site publication failed');
         job.status = 'error';
         job.message = 'Не удалось опубликовать сайт. Повторите попытку.';
     }
@@ -111,7 +114,7 @@ export async function getSitePublishStatus(c) {
         const { releaseId: _jobReleaseId, ...job } = snapshot(publicationJobs.get(site.id));
         return c.json({ ...job, ...state }, 200, { 'Cache-Control': 'no-store' });
     } catch (error) {
-        console.error('Failed to get site publication status', error);
+        log.error({ err: error }, 'Failed to get site publication status');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }
@@ -136,7 +139,7 @@ export async function startSitePublish(c) {
 
         return c.json(snapshot(job), 202);
     } catch (error) {
-        console.error('Failed to start site publication', error);
+        log.error({ err: error }, 'Failed to start site publication');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }

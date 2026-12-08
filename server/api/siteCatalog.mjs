@@ -1,4 +1,5 @@
 import { countUncategorizedProducts, deleteCatalogCategory, deleteCatalogProduct, getCatalog, listCatalogCategories, listCatalogProducts, normalizeCatalog, normalizeCategory, normalizeProduct, saveCatalogCategory, saveCatalogProduct, setCatalog } from '../../db/catalog.mjs';
+import { apiLog } from '../apiDiagnostics.mjs';
 import getCurrentSite from './siteContext.mjs';
 import isUuid from './isUuid.mjs';
 
@@ -10,7 +11,7 @@ async function readJson(c) {
 
 function writeError(c, error) {
     if (validationMessage.test(error.message)) return c.json({ error: error.message }, 400);
-    console.error('Failed to save catalog record', error);
+    apiLog.error({ err: error }, 'Failed to save catalog record');
     return c.json({ error: 'Internal server error' }, 500);
 }
 
@@ -30,7 +31,7 @@ export async function patchSiteCatalog(c) {
         return c.json(await setCatalog(site.id, normalizeCatalog(body)));
     } catch (error) {
         if (/Название|Цена|Тип позиции|Изображение/.test(error.message)) return c.json({ error: error.message }, 400);
-        console.error('Failed to save site catalog', error);
+        apiLog.error({ err: error }, 'Failed to save site catalog');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }

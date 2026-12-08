@@ -3,6 +3,7 @@ import { isPlainObject } from '../../shared/pageFields.mjs';
 import isUuid from './isUuid.mjs';
 import { paymentAvailable, startPayment } from '../payments/checkout.mjs';
 import PaymentError from '../payments/paymentError.mjs';
+import { apiLog } from '../apiDiagnostics.mjs';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
@@ -11,7 +12,8 @@ export async function getPaymentStatus(c) {
         const site = await getCurrentSite(c);
         if (!site) return c.json({ enabled: false }, 404, NO_STORE);
         return c.json({ enabled: await paymentAvailable(site.id) }, 200, NO_STORE);
-    } catch {
+    } catch (error) {
+        apiLog.error({ err: error }, 'Failed to check payment availability');
         return c.json({ enabled: false }, 500, NO_STORE);
     }
 }
@@ -30,7 +32,7 @@ export async function postPaymentStart(c) {
     } catch (error) {
         if (error instanceof PaymentError) return c.json({ error: error.message }, error.status, NO_STORE);
         // Do not log upstream errors: they can contain signed request data or merchant secrets.
-        console.error('Failed to start checkout');
+        apiLog.error('Failed to start checkout');
         return c.json({ error: 'Не удалось начать оплату. Попробуйте позже.' }, 500, NO_STORE);
     }
 }

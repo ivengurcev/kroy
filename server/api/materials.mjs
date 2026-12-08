@@ -1,4 +1,5 @@
 import { createMaterial, deleteMaterial, getMaterial, getMaterials, hasSiteMaterialSection, hasSiteMedia, updateMaterial } from '../../db/materials.mjs';
+import { apiLog } from '../apiDiagnostics.mjs';
 import { pool } from '../../db/client.mjs';
 import getCurrentSite from './siteContext.mjs';
 import isUuid from './isUuid.mjs';
@@ -96,7 +97,7 @@ export async function getSiteMaterials(c) {
         if (sectionId !== undefined && !isUuid(sectionId)) return c.json({ error: 'Invalid sectionId' }, 400);
         return c.json(await getMaterials(site.id, sectionId === undefined ? {} : { sectionId }));
     } catch (error) {
-        console.error('Failed to get materials', error);
+        apiLog.error({ err: error }, 'Failed to get materials');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }
@@ -110,7 +111,7 @@ export async function getSiteMaterial(c) {
         const material = await getMaterial(site.id, id);
         return material ? c.json(material) : c.json({ error: 'Material not found' }, 404);
     } catch (error) {
-        console.error('Failed to get material', error);
+        apiLog.error({ err: error }, 'Failed to get material');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }
@@ -129,7 +130,7 @@ export async function postSiteMaterial(c) {
         return created ? c.json(created, 201) : c.json({ error: 'Invalid material section or cover media' }, 400);
     } catch (error) {
         if (error.code === '23505') return c.json({ error: 'Такой адрес уже используется', fields: { slug: 'Такой адрес уже используется' } }, 409);
-        console.error('Failed to create material', error);
+        apiLog.error({ err: error }, 'Failed to create material');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }
@@ -178,7 +179,7 @@ export async function patchSiteMaterial(c) {
         } finally { client.release(); }
     } catch (error) {
         if (error.code === '23505') return c.json({ error: 'Такой адрес уже используется', fields: { slug: 'Такой адрес уже используется' } }, 409);
-        console.error('Failed to update material', error);
+        apiLog.error({ err: error }, 'Failed to update material');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }
@@ -191,7 +192,7 @@ export async function deleteSiteMaterial(c) {
         if (!site) return c.json({ error: 'Site not found' }, 404);
         return await deleteMaterial(site.id, id) ? c.body(null, 204) : c.json({ error: 'Material not found' }, 404);
     } catch (error) {
-        console.error('Failed to delete material', error);
+        apiLog.error({ err: error }, 'Failed to delete material');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }

@@ -1,4 +1,5 @@
 import getCurrentSite from './siteContext.mjs';
+import { apiLog } from '../apiDiagnostics.mjs';
 import { isPlainObject } from '../../shared/pageFields.mjs';
 import { getPaymentIntegrations, savePaymentIntegration, setPaymentIntegrationActive, deletePaymentSecretKey } from '../../db/sitePaymentIntegrations.mjs';
 import { paymentProviders, getPaymentProvider, describePaymentProvider, PaymentSettingsError } from '../payments/providers.mjs';
@@ -15,7 +16,7 @@ function paymentError(c, error) {
         const field = /ключ/i.test(error.message) ? 'secretKey' : /режим/i.test(error.message) ? 'testMode' : 'payformDomain';
         return c.json({ error: error.message, fields: { [field]: error.message } }, 400);
     }
-    console.error('Failed to update site payments');
+    apiLog.error({ err: error }, 'Failed to access site payment settings');
     return c.json({ error: 'Internal server error' }, 500);
 }
 

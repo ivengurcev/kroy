@@ -7,6 +7,7 @@ import { sendEmail } from '../notifications/email.mjs';
 import { createAuthRateLimiter, noStore, readAuthBody } from './authRequests.mjs';
 import clientIp from './clientIp.mjs';
 import getCurrentSite from './siteContext.mjs';
+import { apiLog } from '../apiDiagnostics.mjs';
 
 const retryAfter = createAuthRateLimiter();
 
@@ -27,8 +28,8 @@ async function sendResetLink(c, email) {
                 + 'Ссылка действует 30 минут и используется один раз. '
                 + 'Если вы не запрашивали сброс пароля, проигнорируйте это письмо.',
         });
-    } catch {
-        console.error('[password recovery] Could not prepare or send reset email');
+    } catch (error) {
+        apiLog.error({ err: error, operation: 'sendResetLink' }, 'Could not prepare or send reset email');
     }
 }
 
@@ -60,8 +61,8 @@ export async function postPasswordReset(c) {
             return c.json({ error: 'invalid_token' }, 400, noStore);
         }
         return c.json({ ok: true }, 200, noStore);
-    } catch {
-        console.error('[password recovery] Could not reset password');
+    } catch (error) {
+        apiLog.error({ err: error }, 'Could not reset password');
         return c.json({ error: 'reset_failed' }, 500, noStore);
     }
 }

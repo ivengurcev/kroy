@@ -1,4 +1,6 @@
 import { pool } from "../../db/client.mjs";
+import { apiLog } from '../apiDiagnostics.mjs';
+import { setRequestLogContext } from '../logger.mjs';
 import getHostname from "./getHostname.mjs";
 import {
   isPlainObject,
@@ -78,6 +80,7 @@ export default async function postPage(c) {
     }
 
     const siteId = sites[0].id;
+    setRequestLogContext({ siteId });
     if (dataSource === "materials") {
       const { rowCount } = await client.query("SELECT 1 FROM material_sections WHERE id = $1 AND site_id = $2", [materialSectionId, siteId]);
       if (!rowCount) { await client.query("ROLLBACK"); return c.json({ error: "Выберите раздел", fields: { materialSectionId: 'Выберите доступный раздел' } }, 400); }
@@ -127,7 +130,7 @@ export default async function postPage(c) {
       return c.json({ error: 'Проверьте адрес и раздел', fields: pageConflictFields(error) }, 409);
     }
 
-    console.error("Failed to create page", error);
+    apiLog.error({ err: error }, 'Failed to create page');
     return c.json({ error: "Internal server error" }, 500);
   } finally {
     client?.release();

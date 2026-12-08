@@ -1,4 +1,6 @@
 import { withApiDiagnostics } from './server/apiDiagnostics.mjs';
+import { configureHttpLogging } from './server/httpLogging.mjs';
+import { logger } from './server/logger.mjs';
 import createApp from '@vyaz/core/createApp.mjs';
 import auth, { hasAccess } from './server/auth.mjs';
 import deletePage from './server/api/deletePage.mjs';
@@ -29,6 +31,8 @@ import { postPasswordReset, postPasswordResetRequest } from './server/api/passwo
 import { postSiteInvitationAccept, postSiteInvitationLookup } from './server/api/siteInvitations.mjs';
 
 await createApp({
+    configureApp: configureHttpLogging,
+    logger: logger.child({ module: 'vyaz' }),
     auth,
     hasAccess,
     PORT: 3000,
@@ -411,6 +415,9 @@ await createApp({
             (c) => c.json({ error: 'Not found' }, 404),
         ],
     ].map(([path, options, handler]) => [path, options, withApiDiagnostics(handler, path)]),
+}).catch((error) => {
+    logger.fatal({ err: error, operation: 'createApp' }, 'Application startup failed');
+    process.exitCode = 1;
 });
 
-if (process.argv.includes('--serve')) startOrderNotifications();
+if (!process.exitCode && process.argv.includes('--serve')) startOrderNotifications();

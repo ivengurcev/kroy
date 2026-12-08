@@ -1,4 +1,6 @@
 import { pool } from "../../db/client.mjs";
+import { apiLog } from '../apiDiagnostics.mjs';
+import { setRequestLogContext } from '../logger.mjs';
 import getHostname from "./getHostname.mjs";
 import isUuid from "./isUuid.mjs";
 
@@ -17,9 +19,10 @@ export default async function deletePage(c) {
   try {
     client = await pool.connect();
     await client.query("BEGIN");
-    await client.query(
+    const { rows: [site] } = await client.query(
       `SELECT s.id FROM sites s JOIN domains d ON d.site_id = s.id
        WHERE d.hostname = $1 FOR UPDATE OF s`, [hostname]);
+    if (site) setRequestLogContext({ siteId: site.id });
     const { rows } = await client.query(
       `SELECT p.id, p.path, p.page_type,
               EXISTS (SELECT 1 FROM pages child WHERE child.detail_parent_id = p.id
@@ -36,7 +39,7 @@ export default async function deletePage(c) {
     return c.body(null, 204);
   } catch (error) {
     await client?.query("ROLLBACK").catch(() => {});
-    console.error("Failed to delete page", error);
+    apiLog.error({ err: error }, 'Failed to delete page');
     return c.json({ error: "Internal server error" }, 500);
   } finally { client?.release(); }
 }

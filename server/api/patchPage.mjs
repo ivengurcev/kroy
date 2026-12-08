@@ -1,4 +1,6 @@
 import { pool } from "../../db/client.mjs";
+import { apiLog } from '../apiDiagnostics.mjs';
+import { setRequestLogContext } from '../logger.mjs';
 import getHostname from "./getHostname.mjs";
 import isUuid from "./isUuid.mjs";
 import {
@@ -82,6 +84,7 @@ export default async function patchPage(c) {
     }
 
     const siteId = sites[0].id;
+    setRequestLogContext({ siteId });
     const { rows: pages } = await client.query(
       `SELECT id, site_id, path, title, content, seo, appearance, page_type, data_source, material_section_id,
               detail_parent_id, route_param, is_legal_document, xmin::text AS "legalVersion"
@@ -306,7 +309,7 @@ export default async function patchPage(c) {
   } catch (error) {
     await client?.query("ROLLBACK").catch(() => {});
     if (error.code === "23505" || error.code === 'PAGE_PATH_CONFLICT') return c.json({ error: error.constraint === "pages_one_active_material_list_per_section" ? "A material list already exists for this section" : "Page already exists", fields: pageConflictFields(error) }, 409);
-    console.error("Failed to update page details", error);
+    apiLog.error({ err: error }, 'Failed to update page details');
     return c.json({ error: "Internal server error" }, 500);
   } finally {
     client?.release();

@@ -1,4 +1,6 @@
 import { readFile } from 'node:fs/promises';
+import { apiLog } from '../apiDiagnostics.mjs';
+import { setRequestLogContext } from '../logger.mjs';
 import { pool } from '../../db/client.mjs';
 import { getMediaPath } from '../media/storage.mjs';
 import getHostname from './getHostname.mjs';
@@ -39,6 +41,7 @@ export default async function getMedia(c) {
         const media = rows[0];
 
         if (!media) return c.json({ error: 'Media not found' }, 404);
+        setRequestLogContext({ siteId: media.site_id });
 
         const filePath = getMediaPath(media.site_id, media.filename);
 
@@ -55,7 +58,7 @@ export default async function getMedia(c) {
             ...(media.mime_type === 'image/svg+xml' ? { 'Content-Security-Policy': SVG_CONTENT_SECURITY_POLICY } : {}),
         });
     } catch (error) {
-        console.error('Failed to get media', error);
+        apiLog.error({ err: error }, 'Failed to get media');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }

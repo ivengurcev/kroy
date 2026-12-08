@@ -1,4 +1,5 @@
 import { countSectionMaterials, createMaterialSection, deleteMaterialSection, getMaterialSections, getMaterialSection, hasMaterialSectionReferences, updateMaterialSection } from '../../db/materialSections.mjs';
+import { apiLog } from '../apiDiagnostics.mjs';
 import getCurrentSite from './siteContext.mjs';
 import { pool } from '../../db/client.mjs';
 import isUuid from './isUuid.mjs';
@@ -44,7 +45,7 @@ export async function getSiteMaterialSections(c) {
             ...section, canDelete: !await hasMaterialSectionReferences(site.id, section.id),
         }))));
     } catch (error) {
-        console.error('Failed to get material sections', error);
+        apiLog.error({ err: error }, 'Failed to get material sections');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }
@@ -58,7 +59,7 @@ export async function postSiteMaterialSection(c) {
         return c.json({ ...await createMaterialSection(site.id, section), canDelete: true }, 201);
     } catch (error) {
         if (error.code === '23505') return c.json({ error: 'Такой адрес уже используется', fields: { name: 'Раздел с таким адресом уже существует. Укажите другое название' } }, 409);
-        console.error('Failed to create material section', error);
+        apiLog.error({ err: error }, 'Failed to create material section');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }
@@ -75,7 +76,7 @@ export async function patchSiteMaterialSection(c) {
         return updated ? c.json({ ...updated, canDelete: !await hasMaterialSectionReferences(site.id, id) }) : c.json({ error: 'Material section not found' }, 404);
     } catch (error) {
         if (error.code === '23505') return c.json({ error: 'Такой адрес уже используется', fields: { name: 'Раздел с таким адресом уже существует. Укажите другое название' } }, 409);
-        console.error('Failed to update material section', error);
+        apiLog.error({ err: error }, 'Failed to update material section');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }
@@ -109,7 +110,7 @@ export async function deleteSiteMaterialSection(c) {
     } catch (error) {
         await client?.query('ROLLBACK').catch(() => {});
         if (error.code === '23503') return c.json({ error: 'Material section is in use' }, 409);
-        console.error('Failed to delete material section', error);
+        apiLog.error({ err: error }, 'Failed to delete material section');
         return c.json({ error: 'Internal server error' }, 500);
     } finally {
         client?.release();

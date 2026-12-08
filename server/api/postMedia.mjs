@@ -1,4 +1,6 @@
 import { rm } from 'node:fs/promises';
+import { apiLog } from '../apiDiagnostics.mjs';
+import { setRequestLogContext } from '../logger.mjs';
 import { pool } from '../../db/client.mjs';
 import { MAX_DOCUMENT_SIZE } from '../../shared/documentMedia.mjs';
 import { processDocument } from '../media/processDocument.mjs';
@@ -96,6 +98,7 @@ export default async function postMedia(c) {
         }
 
         const siteId = sites[0].id;
+        setRequestLogContext({ siteId });
         const media = await storeMedia(client, siteId, output);
         filePath = media.filePath;
 
@@ -108,12 +111,12 @@ export default async function postMedia(c) {
         }, 201);
     } catch (error) {
         await client?.query('ROLLBACK').catch(() => {});
-        console.error('Failed to upload media', error);
+        apiLog.error({ err: error }, 'Failed to upload media');
         return c.json({ error: 'Internal server error' }, 500);
     } finally {
         if (filePath && !keepFile) {
             await rm(filePath, { force: true }).catch((error) => {
-                console.error('Failed to remove incomplete media', error);
+                apiLog.error({ err: error }, 'Failed to remove incomplete media');
             });
         }
         client?.release();

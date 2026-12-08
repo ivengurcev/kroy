@@ -1,4 +1,6 @@
 import { pool } from '../../db/client.mjs';
+import { apiLog } from '../apiDiagnostics.mjs';
+import { setRequestLogContext } from '../logger.mjs';
 import getHostname from './getHostname.mjs';
 import isUuid from './isUuid.mjs';
 import { createDetailPath, isValidRouteParameter, normalizePageTitle } from '../../shared/pageFields.mjs';
@@ -64,6 +66,7 @@ export default async function postDetailTemplate(c) {
         }
 
         const siteId = sites[0].id;
+        setRequestLogContext({ siteId });
         const { rows: lists } = await client.query(
             `SELECT id, path, title, page_type, data_source
              FROM pages
@@ -123,7 +126,7 @@ export default async function postDetailTemplate(c) {
     } catch (error) {
         await client?.query('ROLLBACK').catch(() => {});
         if (error.code === '23505' || error.code === 'PAGE_PATH_CONFLICT') return c.json({ error: 'Detail template already exists' }, 409);
-        console.error('Failed to create detail template', error);
+        apiLog.error({ err: error }, 'Failed to create detail template');
         return c.json({ error: 'Internal server error' }, 500);
     } finally {
         client?.release();

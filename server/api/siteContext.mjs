@@ -1,5 +1,6 @@
 import { pool } from '../../db/client.mjs';
 import getHostname from './getHostname.mjs';
+import { setRequestLogContext } from '../logger.mjs';
 
 export default async function getCurrentSite(c) {
     const hostname = getHostname(c);
@@ -13,5 +14,6 @@ export default async function getCurrentSite(c) {
         [hostname],
     );
 
+    if (site) setRequestLogContext({ siteId: site.id });
     return site ?? null;
 }

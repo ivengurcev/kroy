@@ -7,11 +7,13 @@ import { parseProdamusForm } from '../payments/prodamus.mjs';
 import { normalizeWebhook } from '../payments/webhook.mjs';
 import PaymentError from '../payments/paymentError.mjs';
 import { dispatchOrderNotifications } from '../notifications/orders.mjs';
+import { apiLog } from '../apiDiagnostics.mjs';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
 function failure(c, error) {
     if (error instanceof PaymentError) return c.json({ error: error.message }, error.status, NO_STORE);
+    apiLog.error({ err: error }, 'Order operation failed');
     return c.json({ error: 'Не удалось обработать заказ.' }, 500, NO_STORE);
 }
 

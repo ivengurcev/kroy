@@ -1,4 +1,6 @@
 import { pool } from "../../db/client.mjs";
+import { apiLog } from '../apiDiagnostics.mjs';
+import { setRequestLogContext } from '../logger.mjs';
 import getHostname from "./getHostname.mjs";
 import isUuid from "./isUuid.mjs";
 
@@ -19,7 +21,7 @@ export default async function getPage(c) {
       const deletedPages = deleted === "1";
       const { rows } = await pool.query(
         deletedPages
-          ? `SELECT p.id, p.path, p.title, p.deleted_at, p.is_legal_document AS "isLegalDocument",
+          ? `SELECT d.site_id, p.id, p.path, p.title, p.deleted_at, p.is_legal_document AS "isLegalDocument",
                     p.page_type AS type, p.data_source AS "dataSource", p.material_section_id AS "materialSectionId",
                     p.detail_parent_id AS "detailParentId", p.route_param AS "routeParam"
              FROM domains d
@@ -27,7 +29,7 @@ export default async function getPage(c) {
               AND p.deleted_at IS NOT NULL
              WHERE d.hostname = $1
              ORDER BY p.deleted_at DESC, p.id`
-          : `SELECT p.id, p.path, p.title, p.seo, p.appearance, p.deleted_at, p.page_type AS type, p.is_legal_document AS "isLegalDocument",
+          : `SELECT d.site_id, p.id, p.path, p.title, p.seo, p.appearance, p.deleted_at, p.page_type AS type, p.is_legal_document AS "isLegalDocument",
                      p.data_source AS "dataSource", p.material_section_id AS "materialSectionId",
                     p.detail_parent_id AS "detailParentId", p.route_param AS "routeParam",
                     detail.id AS "detailTemplateId", detail.path AS "detailTemplatePath",
@@ -54,9 +56,10 @@ export default async function getPage(c) {
         return c.json({ error: "Site not found" }, 404);
       }
 
-      return rows.filter(({ id }) => id !== null);
+      setRequestLogContext({ siteId: rows[0].site_id });
+      return rows.filter(({ id }) => id !== null).map(({ site_id, ...page }) => page);
     } catch (error) {
-      console.error("Failed to list pages", error);
+      apiLog.error({ err: error }, 'Failed to list pages');
       return c.json({ error: "Internal server error" }, 500);
     }
   }
@@ -110,9 +113,10 @@ export default async function getPage(c) {
       return c.json({ error: "Page not found" }, 404);
     }
 
+    setRequestLogContext({ siteId: rows[0].site_id });
     return rows[0];
   } catch (error) {
-    console.error("Failed to get page", error);
+    apiLog.error({ err: error }, 'Failed to get page');
     return c.json({ error: "Internal server error" }, 500);
   }
 }

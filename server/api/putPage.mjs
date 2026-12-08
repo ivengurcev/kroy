@@ -1,4 +1,6 @@
 import partCatalog from "../../dist/kroy/parts.json" with { type: "json" };
+import { apiLog } from '../apiDiagnostics.mjs';
+import { setRequestLogContext } from '../logger.mjs';
 import widgetCatalog from "../../dist/kroy/widgets.json" with { type: "json" };
 import { pool } from "../../db/client.mjs";
 import getHostname from "./getHostname.mjs";
@@ -64,6 +66,7 @@ export default async function putPage(c) {
       await client.query('ROLLBACK');
       return c.json({ error: 'Page not found', details: [] }, 404);
     }
+    setRequestLogContext({ siteId: page.site_id });
     if (page.is_legal_document) {
       await client.query('ROLLBACK');
       return c.json({ error: 'Загрузите актуальную версию документа.', code: 'legal_document_conflict' }, 409);
@@ -120,7 +123,7 @@ export default async function putPage(c) {
     return rows[0];
   } catch (error) {
     await client?.query('ROLLBACK').catch(() => {});
-    console.error(JSON.stringify({ method: 'PUT', url: `/api/pages/${pageId}`, status: 500, reason: 'Page update failed', name: error?.name, frames: error?.stack?.split('\n').filter((line) => /^\s+at /.test(line)) }));
+    apiLog.error({ err: error, pageId }, 'Page update failed');
     return c.json({ error: 'Internal server error', details: [] }, 500);
   } finally {
     client?.release();

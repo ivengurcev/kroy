@@ -1,4 +1,5 @@
 import { pool } from '../../db/client.mjs';
+import { apiLog } from '../apiDiagnostics.mjs';
 import getCurrentSite from './siteContext.mjs';
 import { normalizeSeo } from '../../shared/seo.mjs';
 import { seoReferenceErrors } from './seoValidation.mjs';
@@ -25,7 +26,7 @@ export async function patchSiteSeo(c) {
         return c.json(seo);
     } catch (error) {
         await client.query('ROLLBACK').catch(() => {});
-        console.error('Failed to save SEO settings', error);
+        apiLog.error({ err: error }, 'Failed to save SEO settings');
         return c.json({ error: 'Internal server error' }, 500);
     } finally { client.release(); }
 }

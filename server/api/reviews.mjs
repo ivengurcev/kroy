@@ -1,4 +1,5 @@
 import { rm } from 'node:fs/promises';
+import { apiLog } from '../apiDiagnostics.mjs';
 import { pool } from '../../db/client.mjs';
 import { createReview, deleteReview, getReviews, updateReview } from '../../db/reviews.mjs';
 import processImage from '../media/processImage.mjs';
@@ -248,14 +249,14 @@ export async function postReview(c) {
         } finally {
             if (filePath && !keepFile) {
                 await rm(filePath, { force: true }).catch((error) => {
-                    console.error('Failed to remove incomplete review media', error);
+                    apiLog.error({ err: error }, 'Failed to remove incomplete review media');
                 });
             }
             client?.release();
         }
         return c.json({ status: 'pending' }, 201);
     } catch (error) {
-        console.error('Failed to create review', error);
+        apiLog.error({ err: error }, 'Failed to create review');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }
@@ -268,7 +269,7 @@ export async function getSiteReviews(c) {
         if (!site) return c.json({ error: 'Site not found' }, 404);
         return c.json(await getReviews(site.id, status));
     } catch (error) {
-        console.error('Failed to get reviews', error);
+        apiLog.error({ err: error }, 'Failed to get reviews');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }
@@ -289,7 +290,7 @@ export async function postSiteReview(c) {
         const created = await createReview(site.id, review);
         return created ? c.json(created, 201) : c.json({ error: 'Изображение недоступно', fields: { mediaId: 'Загрузите изображение повторно' } }, 400);
     } catch (error) {
-        console.error('Failed to create site review', error);
+        apiLog.error({ err: error }, 'Failed to create site review');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }
@@ -314,7 +315,7 @@ export async function patchSiteReview(c) {
         if (review === undefined) return c.json({ error: 'Изображение недоступно', fields: { mediaId: 'Загрузите изображение повторно' } }, 400);
         return review ? c.json(review) : c.json({ error: 'Review not found' }, 404);
     } catch (error) {
-        console.error('Failed to update review', error);
+        apiLog.error({ err: error }, 'Failed to update review');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }
@@ -330,7 +331,7 @@ export async function deleteSiteReview(c) {
             ? c.body(null, 204)
             : c.json({ error: 'Review not found' }, 404);
     } catch (error) {
-        console.error('Failed to delete review', error);
+        apiLog.error({ err: error }, 'Failed to delete review');
         return c.json({ error: 'Internal server error' }, 500);
     }
 }

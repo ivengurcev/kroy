@@ -1,4 +1,6 @@
 import { pool } from "../../db/client.mjs";
+import { apiLog } from '../apiDiagnostics.mjs';
+import { setRequestLogContext } from '../logger.mjs';
 import getHostname from "./getHostname.mjs";
 import isUuid from "./isUuid.mjs";
 import findPageRouteConflict from "./pageRouteConflicts.mjs";
@@ -18,9 +20,10 @@ export default async function restorePage(c) {
   try {
     client = await pool.connect();
     await client.query("BEGIN");
-    await client.query(
+    const { rows: [site] } = await client.query(
       `SELECT s.id FROM sites s JOIN domains d ON d.site_id = s.id
        WHERE d.hostname = $1 FOR UPDATE OF s`, [hostname]);
+    if (site) setRequestLogContext({ siteId: site.id });
     const { rows: pages } = await client.query(
       `SELECT p.* FROM pages p JOIN domains d ON d.site_id = p.site_id
        WHERE p.id = $1 AND p.deleted_at IS NOT NULL AND d.hostname = $2 FOR UPDATE OF p`,
@@ -48,7 +51,7 @@ export default async function restorePage(c) {
     if (error.code === "23505" && error.constraint === "pages_one_active_material_list_per_section") {
       return c.json({ error: "A material list already exists for this section" }, 409);
     }
-    console.error("Failed to restore page", error);
+    apiLog.error({ err: error }, 'Failed to restore page');
     return c.json({ error: "Internal server error" }, 500);
   } finally { client?.release(); }
 }

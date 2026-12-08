@@ -3,6 +3,7 @@ import { acceptSiteInvitation, inspectSiteInvitation } from '../../db/siteInvita
 import { createAuthRateLimiter, noStore, readAuthBody } from './authRequests.mjs';
 import clientIp from './clientIp.mjs';
 import getCurrentSite from './siteContext.mjs';
+import { apiLog } from '../apiDiagnostics.mjs';
 
 const retryAfter = createAuthRateLimiter();
 const errorStatus = { expired_token: 410, superseded_token: 410, consumed_token: 409, email_exists: 409 };
@@ -22,8 +23,8 @@ async function handleInvitation(c, accept) {
             : accept ? await acceptSiteInvitation(token, password, site.id)
                 : await inspectSiteInvitation(token, site.id);
         return c.json(result, result.error ? errorStatus[result.error] ?? 400 : 200, noStore);
-    } catch {
-        console.error('[site invitations] Could not process invitation');
+    } catch (error) {
+        apiLog.error({ err: error }, 'Could not process invitation');
         return c.json({ error: 'invitation_failed' }, 500, noStore);
     }
 }
