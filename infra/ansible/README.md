@@ -100,7 +100,10 @@ ansible-playbook -i infra/ansible/inventory infra/ansible/kroy-deploy.yml -K \
 ```
 
 Обычный deploy обновляет оба systemd unit-файла, защищённый runner и управляемый
-системный reverse proxy. На чистом сервере `kroy-nginx` запускается при первом
+системный reverse proxy. Unit `kroy-app` задаёт `NODE_ENV=production`; Ansible
+перечитывает unit-файлы systemd после установки и перезапускает приложение после
+миграций. Не задавайте `NODE_ENV` в серверном `.env`: `EnvironmentFile` имеет
+приоритет над `Environment`. На чистом сервере `kroy-nginx` запускается при первом
 deploy после генерации конфигурации. При последующих deploy изменение его unit
 вызывает перезапуск, а изменение контрольной суммы конфигурации — reload.
 Системный Nginx перечитывает изменённую конфигурацию после `nginx -t`.

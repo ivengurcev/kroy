@@ -7,6 +7,7 @@ Type=simple
 User={{ kroy_user }}
 Group={{ kroy_group | default(kroy_user) }}
 WorkingDirectory={{ kroy_root }}
+Environment=NODE_ENV=production
 EnvironmentFile=-{{ kroy_root }}/.env
 ExecStart={{ kroy_bun_binary | default('/usr/local/bin/bun') }} --no-install {{ kroy_root }}/server.mjs --serve
 Restart=on-failure
