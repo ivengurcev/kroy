@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { normalizePayformDomain, validatePaymentLink } from './prodamusDomain.mjs';
 import PaymentError from './paymentError.mjs';
+import { describeRejectionJson } from './prodamusRejection.mjs';
 
 const RESPONSE_LIMIT = 4096;
 const START_ERROR_MESSAGE = 'Не удалось начать оплату. Попробуйте позже.';
@@ -43,13 +44,15 @@ function isTimeout(error) {
 }
 
 async function describeRejection(response) {
-    // A provider error can echo any part of the checkout request. Keep only metadata.
     try {
         const body = await readResponseBody(response.body);
         if (!body) return { body: 'over_limit', limitBytes: RESPONSE_LIMIT };
         const mediaType = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
         const format = ['application/json', 'text/html', 'text/plain'].includes(mediaType) ? mediaType : 'unknown';
-        return { body: body.length ? 'present' : 'empty', bodyBytes: body.length, format };
+        return {
+            body: body.length ? 'present' : 'empty', bodyBytes: body.length, format,
+            ...describeRejectionJson(body),
+        };
     } catch (error) {
         return { body: isTimeout(error) ? 'read_timeout' : 'read_failed' };
     }
