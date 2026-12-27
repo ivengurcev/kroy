@@ -54,6 +54,22 @@ test('PF2 requests the short link server-side with a signed GET and the document
     await assert.rejects(createProdamusPaymentLink(product, { ...pf2Settings, testMode: true }, undefined, order), { status: 503 });
     await assert.rejects(createProdamusPaymentLink(product, { ...pf2Settings, payformDomain: 'example.org' }, undefined, order), { status: 503 });
     assert.equal(fetch.mock.callCount(), 2);
+
+    const customerPhone = '+79998887755';
+    const customerEmail = 'test+pf2@example.com';
+    for (const [index, email] of [undefined, customerEmail].entries()) {
+        assert.equal(await createProdamusPaymentLink(product, pf2Settings, undefined, order, {
+            customerPhone, customerEmail: email,
+        }), shortLink);
+        const contactRequest = new URL(fetch.mock.calls[index + 2].arguments[0]);
+        assert.equal(contactRequest.searchParams.get('customer_phone'), customerPhone);
+        assert.equal(contactRequest.searchParams.get('customer_email'), email ?? null);
+        assert.equal(contactRequest.searchParams.get('signature'), signProdamusRequest({
+            do: 'link', currency: 'rub', order_id: order.id, urlReturn: order.returnUrl, urlSuccess: order.returnUrl,
+            products: [{ name: product.name, price: product.price, quantity: 1 }],
+            customer_phone: customerPhone, ...(email ? { customer_email: email } : {}),
+        }, pf2Settings.secretKey));
+    }
 });
 
 test('posts exactly one signed position as documented form fields and returns a validated short link', async (t) => {
@@ -75,7 +91,9 @@ test('posts exactly one signed position as documented form fields and returns a 
         assert.equal(String(options.body).includes(settings.secretKey), false);
         return new Response('https://payform.ru/Ab12/\n');
     });
-    assert.equal(await createProdamusPaymentLink(product, settings, 'oysite-test'), 'https://payform.ru/Ab12/');
+    assert.equal(await createProdamusPaymentLink(product, settings, 'oysite-test', null, {
+        customerPhone: '+79998887755', customerEmail: 'test@example.com',
+    }), 'https://payform.ru/Ab12/');
 });
 
 test('rejects unsafe request destinations before HTTP and refuses redirects, invalid links, errors and oversized responses', async (t) => {

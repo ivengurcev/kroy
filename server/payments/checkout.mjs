@@ -15,12 +15,13 @@ export async function paymentAvailable(siteId) {
     return isPaymentConfigured(await getActivePaymentIntegration(siteId));
 }
 
-export async function startPayment(siteId, productId, origin) {
+export async function startPayment(siteId, productId, origin, pf2Options = null) {
     const integration = await getActivePaymentIntegration(siteId);
     if (!isPaymentConfigured(integration)) throw new PaymentError('Оплата временно недоступна.', 503);
     const settings = getPaymentProvider(integration.provider).normalizeSettings(integration.settings);
+    if (pf2Options && !settings.pf2) throw new PaymentError('Для этого запуска требуется активный Prodamus.Pay (PF2).', 400);
     const order = await createOrder(siteId, productId, { ...integration, settings }, origin);
     return createProdamusPaymentLink(order.product, settings, process.env.PRODAMUS_SYS, {
         id: order.id, siteId, returnUrl: `${origin}/?oysite_order=${order.token}`,
-    });
+    }, pf2Options ?? undefined);
 }

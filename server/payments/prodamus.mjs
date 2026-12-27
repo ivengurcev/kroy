@@ -77,7 +77,7 @@ async function describeRejection(response, secretKey, signature, returnUrl) {
     return { ...details, providerDiagnostics: sanitizeLogData(diagnostic, { secrets, personalData: true }) };
 }
 
-export async function createProdamusPaymentLink(product, settings, sys, order = null) {
+export async function createProdamusPaymentLink(product, settings, sys, order = null, { customerPhone, customerEmail } = {}) {
     const pf2 = settings.pf2 === true;
     const context = { operation: 'createProdamusPaymentLink', siteId: order?.siteId, orderId: order?.id,
         ...(pf2 ? { protocol: 'pf2' } : {}) };
@@ -87,12 +87,18 @@ export async function createProdamusPaymentLink(product, settings, sys, order = 
     let domain;
     try { domain = normalizePayformDomain(settings.payformDomain); }
     catch { throw new PaymentError('Оплата временно недоступна.', 503); }
+    const contacts = {
+        ...(pf2 && customerPhone ? { customer_phone: customerPhone } : {}),
+        ...(pf2 && customerEmail ? { customer_email: customerEmail } : {}),
+    };
+    const contactValues = Object.values(contacts);
     const data = {
         do: 'link', ...(sys?.trim() ? { sys: sys.trim() } : {}), currency: 'rub',
         products: [{ name: product.name, price: product.price, quantity: 1, ...(!pf2 ? { sku: product.id, type: product.type } : {}) }],
         ...(order ? { order_id: order.id, urlReturn: order.returnUrl, urlSuccess: order.returnUrl,
             ...(!pf2 ? { payments_limit: 1 } : {}) } : {}),
         ...(settings.testMode ? { demo_mode: 1, _param_oysite_test: 1 } : {}),
+        ...contacts,
     };
     const signature = signProdamusRequest(data, settings.secretKey);
     const params = new URLSearchParams(Object.entries(data).filter(([key]) => key !== 'products'));
@@ -113,7 +119,9 @@ export async function createProdamusPaymentLink(product, settings, sys, order = 
             if (!responseBody) throw new Error('Payment response too large');
             const link = validatePaymentLink(responseBody.toString('utf8').trim(), domain, { pf2 });
             const decodedLink = decodeURIComponent(link);
-            if (decodedLink.includes(settings.secretKey) || decodedLink.toLowerCase().includes(signature)) throw new Error('Invalid payment response');
+            const lowerLink = decodedLink.toLowerCase();
+            if (decodedLink.includes(settings.secretKey) || lowerLink.includes(signature)
+                || contactValues.some((value) => lowerLink.includes(value.toLowerCase()))) throw new Error('Invalid payment response');
             log.info({ ...context, providerStatus: response.status }, 'Prodamus payment link created');
             return link;
         }
@@ -125,7 +133,13 @@ export async function createProdamusPaymentLink(product, settings, sys, order = 
         throw new PaymentError(START_ERROR_MESSAGE, timeout ? 504 : 502);
     }
 
-    const details = await describeRejection(response, settings.secretKey, signature, order?.returnUrl);
+    let details = {};
+    if (contactValues.length) {
+        // PF2 can echo the signed request, including contacts, in its error body.
+        await response.body?.cancel().catch(() => {});
+    } else {
+        details = await describeRejection(response, settings.secretKey, signature, order?.returnUrl);
+    }
     log.error({ ...context, reason: 'provider_rejection', providerStatus: response.status, ...details }, 'Prodamus payment link failed');
     throw new PaymentError(START_ERROR_MESSAGE, 502);
 }
