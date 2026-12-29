@@ -380,7 +380,14 @@ CREATE TABLE public.site_invitations (
 CREATE TABLE public.site_memberships (
     site_id uuid NOT NULL,
     user_id uuid NOT NULL,
-    role public.site_role NOT NULL
+    role public.site_role NOT NULL,
+    customer_link_id uuid,
+    customer_link_hostname text,
+    customer_link_email text,
+    customer_link_hash text,
+    customer_link_encrypted text,
+    customer_link_revoked_at timestamp with time zone,
+    CONSTRAINT site_memberships_customer_link_check CHECK ((((num_nonnulls(customer_link_id, customer_link_hostname, customer_link_email) = 0) AND (num_nonnulls(customer_link_hash, customer_link_encrypted, customer_link_revoked_at) = 0)) OR ((num_nonnulls(customer_link_id, customer_link_hostname, customer_link_email) = 3) AND (((customer_link_revoked_at IS NULL) AND (num_nonnulls(customer_link_hash, customer_link_encrypted) = 2)) OR ((customer_link_revoked_at IS NOT NULL) AND (num_nonnulls(customer_link_hash, customer_link_encrypted) = 0))))))
 );
 
 
@@ -776,6 +783,13 @@ CREATE INDEX order_notifications_pending_idx ON public.order_notifications USING
 
 
 --
+-- Name: orders_customer_candidates_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX orders_customer_candidates_idx ON public.orders USING btree (site_id, candidate_user_id) WHERE ((payment_status = 'paid'::text) AND (user_id IS NULL) AND (candidate_user_id IS NOT NULL));
+
+
+--
 -- Name: orders_site_created_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -843,6 +857,13 @@ CREATE INDEX reviews_site_status_created_idx ON public.reviews USING btree (site
 --
 
 CREATE UNIQUE INDEX site_invitations_pending_idx ON public.site_invitations USING btree (site_id, email) WHERE ((accepted_at IS NULL) AND (superseded_at IS NULL));
+
+
+--
+-- Name: site_memberships_customer_link_hash_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX site_memberships_customer_link_hash_idx ON public.site_memberships USING btree (customer_link_hash) WHERE (customer_link_hash IS NOT NULL);
 
 
 --
@@ -1182,4 +1203,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('202611300003'),
     ('202612010001'),
     ('202612290001'),
-    ('202612290002');
+    ('202612290002'),
+    ('202612290003');

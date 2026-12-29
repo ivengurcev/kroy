@@ -100,6 +100,7 @@ export function createLogger({
     catch { /* The database can be configured without a connection URL. */ }
     const secrets = [
         process.env.AUTH_SECRET, process.env.PAYMENT_ENCRYPTION_KEY,
+        process.env.CUSTOMER_LINK_ENCRYPTION_KEY,
         process.env.SMTP_KEY_ID, process.env.SMTP_KEY_SECRET, process.env.PGPASSWORD, databasePassword,
     ];
     const sanitize = (value) => sanitizeLogData(value, { secrets });

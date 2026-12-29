@@ -30,11 +30,16 @@ import { deleteSiteMaterialSection, getSiteMaterialSections, patchSiteMaterialSe
 import { startOrderNotifications } from './server/notifications/orders.mjs';
 import { postPasswordReset, postPasswordResetRequest } from './server/api/passwordRecovery.mjs';
 import { postSiteInvitationAccept, postSiteInvitationLookup } from './server/api/siteInvitations.mjs';
+import { configureCustomerAccess, getCustomerAccessPage } from './server/api/customerAccess.mjs';
+import { CUSTOMER_ACCESS_PATH } from './server/authLink.mjs';
 
 const optionalCheckoutAuth = verifyAuthRedirect(false, { auth });
 
 await createApp({
-    configureApp: configureHttpLogging,
+    configureApp(app) {
+        configureHttpLogging(app);
+        configureCustomerAccess(app);
+    },
     logger: logger.child({ module: 'vyaz' }),
     auth,
     hasAccess,
@@ -186,6 +191,7 @@ await createApp({
         },
     ],
     api: [
+        [CUSTOMER_ACCESS_PATH.slice('/api'.length), { method: 'GET' }, getCustomerAccessPage],
         ['/password-reset/request', { method: 'POST' }, postPasswordResetRequest],
         ['/password-reset', { method: 'POST' }, postPasswordReset],
         ['/site-invitations/lookup', { method: 'POST' }, postSiteInvitationLookup],

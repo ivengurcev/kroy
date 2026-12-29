@@ -8,3 +8,13 @@ export default function authLink(hostname, query) {
     }
     return link;
 }
+
+export const CUSTOMER_ACCESS_PATH = '/api/customer-orders/access';
+export const CUSTOMER_CALLBACK_PATH = '/auth/callback/customer';
+
+export function customerAccessLink(hostname, token) {
+    const link = authLink(hostname, '');
+    link.pathname = CUSTOMER_ACCESS_PATH;
+    if (token) link.hash = new URLSearchParams({ token }).toString();
+    return link;
+}

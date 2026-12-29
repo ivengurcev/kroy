@@ -192,6 +192,25 @@ bun install --frozen-lockfile
 Настройте DATABASE_URL и случайный AUTH_SECRET (не менее 32 случайных байт)
 в .env; для платежей нужен платформенный PRODAMUS_SYS, см.
 [prodamus.md](../docs/prodamus.md). Не перезаписывайте существующий .env.
+
+Для [постоянных ссылок покупателя](../docs/specs/customer-auth.md) задайте в `.env`
+отдельный случайный `CUSTOMER_LINK_ENCRYPTION_KEY` (не менее 32 случайных байт).
+Храните его в резервной копии секретов вместе с возможностью восстановить БД:
+без этого ключа выданный URL нельзя повторно получить из записи. Не заменяйте
+ключ без переноса зашифрованных значений. После миграции для тестового сайта с
+существующим членством доступны команды:
+
+```bash
+bun run customer:link generate demo buyer@example.org demo.example.org
+bun run customer:link status demo buyer@example.org
+bun run customer:link generate demo buyer@example.org demo.example.org --show-link
+bun run customer:link revoke demo buyer@example.org
+```
+
+Флаг `--show-link` выводит секретный URL; используйте его только в закрытом
+терминале. Новый выпуск после отзыва создаёт другой токен на том же hostname.
+До подключения рассылки CLI не отправляет письма и не создаёт страницу заказов.
+
 Команды миграций и запуска:
 
 ```bash

@@ -140,7 +140,9 @@ JSON, сервер сохраняет его в единственном бло�
 | `GET /api/media/:mediaId` | Медиа текущего сайта; документы скачиваются как `attachment` с исходным именем |
 | `POST /api/reviews` | Отправка отзыва в pending; JSON или multipart с фото |
 | `GET /api/payments/status` | Готовность оплаты без раскрытия настроек |
-| `GET /api/payments/checkout?productId=…` | Снимок для формы одной позиции и предзаполнение контактов только из проверенной парольной сессии |
+| `GET /api/customer-orders/access#token=…` | Страница входа покупателя без личных данных; фрагмент удаляется до отправки токена |
+| `POST /auth/callback/customer` | Credentials provider Auth.js, проверяет CSRF, точный origin и действующую ссылку; открывает ограниченную сессию на исходном hostname |
+| `GET /api/payments/checkout?productId=…` | Снимок для формы одной позиции и предзаполнение контактов из проверенной парольной или ограниченной сессии текущего сайта |
 | `POST /api/payments/start` | Старт оплаты по `{ productId, email, phone }`. Адрес и телефон обязательны без подходящих значений из сессии |
 | `POST /api/payments/prodamus/webhook` | Подтверждение платежа с проверкой Sign |
 | `GET /api/payments/orders/:token` | Публичное состояние заказа без контактов покупателя |

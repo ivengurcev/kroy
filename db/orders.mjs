@@ -127,6 +127,10 @@ export async function applyProdamusPayment(siteId, event) {
                 WHERE site_id = $1 AND id = $2`, [siteId, payment.id, event.externalId, success ? 'succeeded' : 'failed', event.status, event.paidAt]);
             if (success && order.payment_status !== 'paid') {
                 const candidateUserId = await ensureBuyer(client, order);
+                if (order.user_id && order.checkout_phone) {
+                    await client.query(`UPDATE users SET phone = $2 WHERE id = $1 AND phone IS NULL AND status = 'active'`,
+                        [order.user_id, order.checkout_phone]);
+                }
                 await client.query(`UPDATE orders SET payment_status = 'paid', paid_at = $3, customer_phone = $4,
                     customer_email = $5, customer_extra = $6, candidate_user_id = $7 WHERE site_id = $1 AND id = $2`,
                 [siteId, order.id, event.paidAt, event.phone, event.email, event.extra, candidateUserId]);

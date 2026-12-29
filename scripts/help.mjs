@@ -29,6 +29,7 @@ console.log(`Kroy — команды проекта
   bun run site:list                  Показать все сайты
   bun run site:info demo             Показать сведения о сайте
   bun run site:invite <slug> <email>  Пригласить нового администратора по email (на 7 дней)
+  bun run customer:link --help       Выпуск, статус и отзыв ссылки покупателя
   bun run site:domain:add demo second-demo.localhost
                                      Добавить домен сайту
   bun run site:domain:remove demo second-demo.localhost

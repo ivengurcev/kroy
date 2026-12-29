@@ -42,6 +42,7 @@
     "site:domain:remove": "bun scripts/removeSiteDomain.mjs",
     "site:user:add": "bun scripts/addSiteUser.mjs",
     "site:invite": "bun scripts/inviteSiteAdmin.mjs",
+    "customer:link": "bun scripts/customerLink.mjs",
     "site:list": "bun scripts/listSites.mjs",
     "site:info": "bun scripts/getSiteInfo.mjs",
     "site:build": "bun scripts/buildSite.mjs",

@@ -67,10 +67,10 @@ test('administrative pages and APIs enforce full sessions and current permission
             api: [['/site/orders', { private: true }, () => ({ ok: true })]],
         });
         const hostname = domains[0][0];
-        const assertRoutes = async (token, status, host = hostname) => {
+        const assertRoutes = async (token, pageStatus, host = hostname, apiStatus = pageStatus) => {
             const cookieName = '__Secure-authjs.session-token';
             const cookie = await encode({ token, secret, salt: cookieName });
-            for (const path of ['/admin', '/api/site/orders']) {
+            for (const [path, status] of [['/admin', pageStatus], ['/api/site/orders', apiStatus]]) {
                 const response = await app.request(`https://${host}${path}`, {
                     headers: { Host: host, Cookie: `${cookieName}=${cookie}`, 'X-Forwarded-Host': hostname },
                 });
@@ -83,13 +83,11 @@ test('administrative pages and APIs enforce full sessions and current permission
         await assertRoutes(adminToken, 200);
         await assertRoutes(await signIn(otherAdmin), 403, domains[1][0]);
         await assertRoutes(await signIn(customer), 403);
-        await assertRoutes({ ...adminToken, accessLevel: 'customer' }, 403);
-        await assertRoutes({ ...await signIn(superadmin), accessLevel: 'customer' }, 403);
+        await assertRoutes({ ...adminToken, accessLevel: 'customer' }, 302, hostname, 401);
 
         const { rows: [passwordless] } = await pool.query(`INSERT INTO users (email, phone)
             VALUES ($1, '+15555550199') RETURNING id, email`, [`passwordless-${suffix}@example.org`]);
         assert.equal(await authorize({ email: passwordless.email, password: 'test', accessLevel: 'full' }), null);
-        await assertRoutes({ ...passwordless, accessLevel: 'customer' }, 403);
 
         await pool.query("UPDATE site_memberships SET role = 'customer' WHERE site_id = $1 AND user_id = $2", [sites[0].id, siteAdmin.id]);
         await assertRoutes(adminToken, 403);

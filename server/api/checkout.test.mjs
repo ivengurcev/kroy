@@ -40,7 +40,7 @@ function fixture(t, { item = product, active = integration, sys = 'PRIVATE_PLATF
             return { rows: item && item.site_id === values[0] && item.id === values[1] && item.status === 'published' ? [item] : [] };
         }
         if (sql.includes('FROM users')) {
-            assert.deepEqual(values, [user.id, user.email, 0, false]);
+            assert.deepEqual(values, [user.id, user.email, 0]);
             return { rows: [user] };
         }
         assert.match(sql, /FROM site_payment_integrations WHERE site_id = \$1 AND is_active/);

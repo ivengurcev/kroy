@@ -3,10 +3,26 @@ import { verifyPassword } from '../db/passwords.mjs';
 import { pool } from '../db/client.mjs';
 import getHostname from './api/getHostname.mjs';
 import { logger, setRequestLogContext } from './logger.mjs';
+import { CredentialsSignin } from '@auth/core/errors';
+import { verifyAuthRedirect } from '@vyaz/core/server/auth.mjs';
+import { authenticateCustomerLink, findCustomerSession } from '../db/customerLinks.mjs';
+import { CUSTOMER_ACCESS_PATH, CUSTOMER_CALLBACK_PATH, customerAccessLink } from './authLink.mjs';
+import { createAuthRateLimiter } from './api/authRequests.mjs';
+import clientIp from './api/clientIp.mjs';
 
 const log = logger.child({ module: 'auth' });
 const FULL_ACCESS = 'full';
 const CUSTOMER_ACCESS = 'customer';
+const CUSTOMER_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+const limitCustomerLink = createAuthRateLimiter();
+const readExistingSession = verifyAuthRedirect(false, { auth });
+
+class CustomerLinkResult extends CredentialsSignin {
+    constructor(code) {
+        super();
+        this.code = code;
+    }
+}
 
 async function authorize(credentials) {
     if (typeof credentials?.email !== 'string' || !credentials.email.trim()
@@ -28,8 +44,8 @@ async function findSessionUser(identity, version = 0) {
         `SELECT id, email, phone, is_superadmin
          FROM users
          WHERE id = $1 AND lower(email) = lower($2) AND status = 'active' AND session_version = $3
-           AND ($4 OR password_hash IS NOT NULL)`,
-        [identity.id, identity.email, version, identity.accessLevel === CUSTOMER_ACCESS],
+           AND password_hash IS NOT NULL`,
+        [identity.id, identity.email, version],
     );
     return user ?? null;
 }
@@ -39,6 +55,14 @@ export async function getFullSessionUser(authUser) {
     const token = authUser?.token ?? identity;
     if (identity?.accessLevel !== FULL_ACCESS || token.accessLevel !== FULL_ACCESS) return null;
     return findSessionUser(identity, token.sessionVersion);
+}
+
+export async function getCheckoutSessionUser(authUser, site) {
+    const token = authUser?.token;
+    if (token?.accessLevel === CUSTOMER_ACCESS) {
+        return token.siteId === site.id ? findCustomerSession(token, site.hostname) : null;
+    }
+    return getFullSessionUser(authUser);
 }
 
 export async function hasAccess(authUser, requirements, c) {
@@ -59,7 +83,31 @@ export async function hasAccess(authUser, requirements, c) {
     return rowCount > 0;
 }
 
-export default function auth({ AUTH_URL, CredentialsProvider }) {
+async function authorizeCustomer(credentials, c) {
+    const hostname = c && getHostname(c);
+    if (!hostname || c.req.path !== CUSTOMER_CALLBACK_PATH
+        || c.req.header('Origin') !== customerAccessLink(hostname).origin
+        || credentials?.callbackUrl !== CUSTOMER_ACCESS_PATH) return null;
+    if (limitCustomerLink(`${hostname}:${clientIp(c)}`, 60)) throw new CustomerLinkResult('customer_rate_limited');
+
+    let result;
+    let currentUser;
+    try {
+        await readExistingSession(c, async () => {});
+        currentUser = c.get('authUser')?.session?.user;
+        result = await authenticateCustomerLink(credentials.token, hostname, currentUser);
+    } catch {
+        log.error('Could not authenticate customer link');
+        return null;
+    }
+    if (!result) return null;
+    if (result.conflict) throw new CustomerLinkResult('customer_session_conflict');
+    // Completing association must not replace or mint an administrative session.
+    if (currentUser?.accessLevel === FULL_ACCESS) throw new CustomerLinkResult('customer_session_preserved');
+    return { ...result, accessLevel: CUSTOMER_ACCESS, customerExpiresAt: Date.now() + CUSTOMER_SESSION_MS };
+}
+
+export default function auth({ c, AUTH_URL, CredentialsProvider }) {
     const secret = process.env.AUTH_SECRET;
     if (!secret) throw new Error('Задайте AUTH_SECRET в .env');
 
@@ -67,13 +115,21 @@ export default function auth({ AUTH_URL, CredentialsProvider }) {
         secret,
         basePath: AUTH_URL,
         session: { strategy: 'jwt' },
-        providers: [CredentialsProvider({
-            credentials: {
-                email: { label: 'Email', type: 'email' },
-                password: { label: 'Пароль', type: 'password' },
-            },
-            authorize,
-        })],
+        providers: [
+            CredentialsProvider({
+                credentials: {
+                    email: { label: 'Email', type: 'email' },
+                    password: { label: 'Пароль', type: 'password' },
+                },
+                authorize,
+            }),
+            CredentialsProvider({
+                id: CUSTOMER_ACCESS,
+                name: 'Постоянная ссылка',
+                credentials: { token: { label: 'Токен', type: 'password' } },
+                authorize: (credentials) => authorizeCustomer(credentials, c),
+            }),
+        ],
         callbacks: {
             async jwt({ token, user }) {
                 if (user) {
@@ -82,11 +138,20 @@ export default function auth({ AUTH_URL, CredentialsProvider }) {
                     token.is_superadmin = user.is_superadmin;
                     token.sessionVersion = user.sessionVersion;
                     token.accessLevel = user.accessLevel;
+                    if (user.accessLevel === CUSTOMER_ACCESS) {
+                        token.siteId = user.siteId;
+                        token.hostname = user.hostname;
+                        token.linkId = user.linkId;
+                        token.customerExpiresAt = user.customerExpiresAt;
+                    }
                     return token;
                 }
                 // Before access levels, this Auth.js instance issued only password sessions.
                 if (token.accessLevel === undefined) token.accessLevel = FULL_ACCESS;
-                if (token.accessLevel !== FULL_ACCESS && token.accessLevel !== CUSTOMER_ACCESS) return null;
+                if (token.accessLevel === CUSTOMER_ACCESS) {
+                    return c && await findCustomerSession(token, getHostname(c)) ? token : null;
+                }
+                if (token.accessLevel !== FULL_ACCESS) return null;
                 return await findSessionUser(token, token.sessionVersion) ? token : null;
             },
             session({ session, token }) {
@@ -97,11 +162,20 @@ export default function auth({ AUTH_URL, CredentialsProvider }) {
                     sessionVersion: token.sessionVersion ?? 0,
                     accessLevel: token.accessLevel,
                 };
+                if (token.accessLevel === CUSTOMER_ACCESS) {
+                    session.expires = new Date(token.customerExpiresAt).toISOString();
+                    session.user.siteId = token.siteId;
+                    session.user.hostname = token.hostname;
+                }
                 return session;
             },
         },
         logger: {
-            error(error) { log.error({ err: error, authErrorType: error.type, operation: 'authJs' }, 'Ошибка авторизации Auth.js'); },
+            error(error) {
+                if (error instanceof CustomerLinkResult) return;
+                const details = c?.req.path.startsWith(CUSTOMER_CALLBACK_PATH) ? {} : { err: error };
+                log.error({ ...details, authErrorType: error.type, operation: 'authJs' }, 'Ошибка авторизации Auth.js');
+            },
             warn(code) { log.warn({ code, operation: 'authJs' }, 'Предупреждение конфигурации Auth.js'); },
             debug() {},
         },
