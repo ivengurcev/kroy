@@ -5,7 +5,7 @@ import { pool } from './client.mjs';
 import { createOrder, completeOrder, getOrder, getPublicOrder, listOrders, getOrderNotificationSettings, saveOrderNotificationSettings } from './orders.mjs';
 import { savePaymentIntegration } from './sitePaymentIntegrations.mjs';
 import { dispatchOrderNotifications, setOrderNotificationTransport } from '../server/notifications/orders.mjs';
-import { postProdamusWebhook, getSiteOrder, postCompleteOrder, getPublicOrderStatus } from '../server/api/orders.mjs';
+import { postProdamusWebhook, getSiteOrder, getSiteOrders, postCompleteOrder, getPublicOrderStatus } from '../server/api/orders.mjs';
 import { signProdamusRequest } from '../server/payments/prodamus.mjs';
 
 after(() => pool.end());
@@ -28,7 +28,8 @@ test('orders: snapshot, tenant isolation, verified webhook, concurrent retries, 
         await pool.query(`INSERT INTO site_memberships (site_id, user_id, role) VALUES ($1, $2, 'admin')`, [siteA, user.id]);
         assert.match((await getOrderNotificationSettings(siteA)).defaultEmail, /example.test/);
         await saveOrderNotificationSettings(siteA, 'explicit@example.test');
-        await pool.query('UPDATE users SET email = $2 WHERE id = $1', [user.id, 'updated@example.test']);
+        const adminPhone = '+79991112233';
+        await pool.query('UPDATE users SET email = $2, phone = $3 WHERE id = $1', [user.id, 'updated@example.test', adminPhone]);
         assert.equal((await getOrderNotificationSettings(siteA)).email, 'explicit@example.test');
 
         const settings = { payformDomain: 'a.payform.ru', secretKey: 'SITE_A_TEST_SECRET' };
@@ -40,6 +41,7 @@ test('orders: snapshot, tenant isolation, verified webhook, concurrent retries, 
         const { rows: [product] } = await pool.query(`INSERT INTO products (site_id, name, price, type) VALUES ($1, 'Онлайн-консультация', 2000, 'service') RETURNING id`, [siteA]);
         const integration = { provider: 'prodamus', settings };
         const order = await createOrder(siteA, product.id, integration, `https://${siteA}.example.test`);
+        assert.equal(order.orderNumber, '100001');
         await pool.query(`UPDATE products SET name = 'Новое название', price = 3000 WHERE id = $1`, [product.id]);
         assert.equal((await getOrder(siteA, order.id)).items[0].name, 'Онлайн-консультация');
         assert.equal((await getOrder(siteA, order.id)).total, '2000.00');
@@ -100,6 +102,8 @@ test('orders: snapshot, tenant isolation, verified webhook, concurrent retries, 
         assert.equal((await listOrders(siteA, 'pending')).orders.length, 0);
         const publicResult = await getPublicOrder(siteA, order.token);
         assert.doesNotMatch(JSON.stringify(publicResult), /buyer@|79991234567|Примечание/);
+        assert.deepEqual((await pool.query('SELECT user_id, candidate_user_id FROM orders WHERE id = $1', [order.id])).rows,
+            [{ user_id: null, candidate_user_id: null }], 'Legacy checkout cannot claim an account from provider contacts');
 
         const second = await createOrder(siteA, product.id, integration, 'https://a.example.test');
         const duplicate = { ...data, order_num: second.id, sum: '3000.00' };
@@ -163,6 +167,7 @@ test('orders: snapshot, tenant isolation, verified webhook, concurrent retries, 
         assert.equal((await getOrder(siteA, testOrder.id)).paymentStatus, 'paid');
         const { rows: [otherProduct] } = await pool.query(`INSERT INTO products (site_id, name, price, type) VALUES ($1, 'Другая услуга', 2000, 'service') RETURNING id`, [siteB]);
         const otherOrder = await createOrder(siteB, otherProduct.id, { provider: 'prodamus', settings: { payformDomain: 'b.payform.ru' } }, 'https://b.example.test');
+        assert.equal(otherOrder.orderNumber, '100001');
         const otherData = { ...data, order_num: otherOrder.id, domain: 'b.payform.ru' };
         const otherSignature = signProdamusRequest(otherData, 'SITE_B_TEST_SECRET');
         assert.equal((await postProdamusWebhook(context(siteB, otherData, otherSignature))).status, 200);
@@ -178,6 +183,64 @@ test('orders: snapshot, tenant isolation, verified webhook, concurrent retries, 
         multipartContext.req.raw = new Request('https://b.example.test/api/payments/prodamus/webhook', { method: 'POST', headers: { Sign: otherSignature }, body: form });
         multipartContext.req.header = (name) => name.toLowerCase() === 'host' ? `${siteB}.example.test` : multipartContext.req.raw.headers.get(name);
         assert.equal((await postProdamusWebhook(multipartContext)).status, 200);
+
+        const buyerEmail = `customer-${randomUUID()}@example.test`;
+        const customerPhone = '+79998887766';
+        const origin = `https://${siteA}.example.test`;
+        const [buyer, repeatedBuyer, adminCandidate, authenticated] = await Promise.all([
+            createOrder(siteA, product.id, integration, origin, { customerEmail: buyerEmail, customerPhone }),
+            createOrder(siteA, product.id, integration, origin, { customerEmail: buyerEmail.toUpperCase(), customerPhone }),
+            createOrder(siteA, product.id, integration, origin, { customerEmail: 'updated@example.test', customerPhone }),
+            createOrder(siteA, product.id, integration, origin, { userId: user.id, customerEmail: buyerEmail, customerPhone }),
+        ]);
+        assert.deepEqual([buyer, repeatedBuyer, adminCandidate, authenticated].map(({ orderNumber }) => orderNumber).sort(),
+            ['100004', '100005', '100006', '100007']);
+        assert.equal((await pool.query('SELECT count(*)::int AS count FROM users WHERE lower(email) = $1', [buyerEmail])).rows[0].count, 0);
+        assert.deepEqual((await pool.query('SELECT user_id, candidate_user_id FROM orders WHERE id = $1', [authenticated.id])).rows,
+            [{ user_id: user.id, candidate_user_id: null }]);
+        const callback = (orderId, externalId) => {
+            const event = { ...data, order_num: orderId, order_id: externalId, sum: '3000.00' };
+            return postProdamusWebhook(context(siteA, event, signProdamusRequest(event, settings.secretKey)));
+        };
+        const confirmations = await Promise.all([
+            callback(buyer.id, '80005'), callback(repeatedBuyer.id, '80006'), callback(buyer.id, '80005'),
+            callback(adminCandidate.id, '80007'), callback(authenticated.id, '80008'),
+        ]);
+        assert.ok(confirmations.every(({ status }) => status === 200));
+        const { rows: customers } = await pool.query(`SELECT id, email, password_hash, phone FROM users WHERE lower(email) = $1`, [buyerEmail]);
+        users.push(...customers.map(({ id }) => id));
+        assert.equal(customers.length, 1);
+        const [customer] = customers;
+        assert.deepEqual(customer, { id: customer.id, email: buyerEmail, password_hash: null, phone: null });
+        const memberships = await pool.query('SELECT user_id, role FROM site_memberships WHERE site_id = $1', [siteA]);
+        assert.deepEqual(new Map(memberships.rows.map((row) => [row.user_id, row.role])),
+            new Map([[user.id, 'admin'], [customer.id, 'customer']]));
+        for (const [created, owner, candidate] of [
+            [buyer, null, customer.id], [repeatedBuyer, null, customer.id],
+            [adminCandidate, null, user.id], [authenticated, user.id, null],
+        ]) {
+            const { rows: [stored] } = await pool.query('SELECT user_id, candidate_user_id FROM orders WHERE id = $1', [created.id]);
+            assert.deepEqual(stored, { user_id: owner, candidate_user_id: candidate });
+        }
+        saved = await getOrder(siteA, buyer.id);
+        assert.equal(saved.checkoutEmail, buyerEmail);
+        assert.equal(saved.checkoutPhone, customerPhone);
+        assert.equal(saved.customerEmail, data.customer_email);
+        assert.equal(saved.customerPhone, data.customer_phone);
+        assert.equal((await pool.query('SELECT phone FROM users WHERE id = $1', [user.id])).rows[0].phone, adminPhone);
+        assert.deepEqual((await listOrders(siteA, 'paid', 0, buyer.orderNumber)).orders.map(({ id }) => id), [buyer.id]);
+        assert.deepEqual((await listOrders(siteB, '', 0, buyer.orderNumber)).orders, []);
+        assert.deepEqual((await listOrders(siteB, '', 0, order.orderNumber)).orders.map(({ id }) => id), [otherOrder.id]);
+        const searchContext = context(siteA, {}, '');
+        searchContext.req.query = (key) => key === 'number' ? buyer.orderNumber : undefined;
+        assert.deepEqual((await getSiteOrders(searchContext)).value.orders.map(({ id }) => id), [buyer.id]);
+        searchContext.req.query = () => '9223372036854775808';
+        assert.equal((await getSiteOrders(searchContext)).status, 400);
+        await assert.rejects(pool.query('UPDATE orders SET order_number = order_number + 10 WHERE id = $1', [buyer.id]),
+            /Order number and site are immutable/);
+        await assert.rejects(pool.query('UPDATE orders SET site_id = $2 WHERE id = $1', [buyer.id, siteB]),
+            /Order number and site are immutable/);
+        assert.doesNotMatch(JSON.stringify(await getPublicOrder(siteA, buyer.token)), /checkout|userId|@example|79998887766/);
     } finally {
         setOrderNotificationTransport(null);
         for (const id of siteIds) {

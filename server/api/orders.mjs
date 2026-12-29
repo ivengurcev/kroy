@@ -20,11 +20,15 @@ function failure(c, error) {
 export async function getSiteOrders(c) {
     const status = c.req.query('status') || '';
     const offset = Number(c.req.query('offset') || 0);
+    const number = c.req.query('number')?.trim() || null;
     if (!['', 'pending', 'paid', 'completed'].includes(status) || !Number.isSafeInteger(offset) || offset < 0 || offset > 1_000_000) return c.json({ error: 'Некорректный фильтр.' }, 400);
+    if (number && (!/^\d{1,19}$/.test(number) || BigInt(number) > 9223372036854775807n)) {
+        return c.json({ error: 'Некорректный номер заказа.' }, 400);
+    }
     try {
         const site = await getCurrentSite(c);
         if (!site) return c.json({ error: 'Сайт не найден.' }, 404);
-        return c.json(await listOrders(site.id, status, offset), 200, NO_STORE);
+        return c.json(await listOrders(site.id, status, offset, number), 200, NO_STORE);
     } catch (error) { return failure(c, error); }
 }
 

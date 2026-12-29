@@ -25,6 +25,25 @@ CREATE TYPE public.site_role AS ENUM (
 );
 
 
+--
+-- Name: assign_order_number(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.assign_order_number() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        UPDATE sites SET last_order_number = last_order_number + 1 WHERE id = NEW.site_id
+        RETURNING last_order_number INTO NEW.order_number;
+    ELSIF NEW.order_number IS DISTINCT FROM OLD.order_number OR NEW.site_id IS DISTINCT FROM OLD.site_id THEN
+        RAISE EXCEPTION 'Order number and site are immutable';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -173,6 +192,11 @@ CREATE TABLE public.orders (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     paid_at timestamp with time zone,
     completed_at timestamp with time zone,
+    user_id uuid,
+    candidate_user_id uuid,
+    checkout_email text,
+    checkout_phone text,
+    order_number bigint NOT NULL,
     CONSTRAINT orders_check CHECK (((payment_status = 'paid'::text) = (paid_at IS NOT NULL))),
     CONSTRAINT orders_check1 CHECK (((fulfillment_status = 'completed'::text) = (completed_at IS NOT NULL))),
     CONSTRAINT orders_check2 CHECK (((fulfillment_status <> 'completed'::text) OR (payment_status = 'paid'::text))),
@@ -390,6 +414,7 @@ CREATE TABLE public.sites (
     footer_settings jsonb DEFAULT '{}'::jsonb NOT NULL,
     footer_version integer DEFAULT 1 NOT NULL,
     default_template_id uuid,
+    last_order_number bigint DEFAULT 100000 NOT NULL,
     CONSTRAINT sites_contact_settings_check CHECK ((jsonb_typeof(contact_settings) = 'object'::text)),
     CONSTRAINT sites_footer_settings_check CHECK ((jsonb_typeof(footer_settings) = 'object'::text)),
     CONSTRAINT sites_footer_version_check CHECK ((footer_version >= 1)),
@@ -552,6 +577,14 @@ ALTER TABLE ONLY public.orders
 
 ALTER TABLE ONLY public.orders
     ADD CONSTRAINT orders_site_id_id_key UNIQUE (site_id, id);
+
+
+--
+-- Name: orders orders_site_id_order_number_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.orders
+    ADD CONSTRAINT orders_site_id_order_number_key UNIQUE (site_id, order_number);
 
 
 --
@@ -841,6 +874,13 @@ CREATE UNIQUE INDEX users_password_reset_token_hash_idx ON public.users USING bt
 
 
 --
+-- Name: orders orders_number; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER orders_number BEFORE INSERT OR UPDATE OF order_number, site_id ON public.orders FOR EACH ROW EXECUTE FUNCTION public.assign_order_number();
+
+
+--
 -- Name: document_media document_media_site_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -913,11 +953,27 @@ ALTER TABLE ONLY public.order_notifications
 
 
 --
+-- Name: orders orders_candidate_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.orders
+    ADD CONSTRAINT orders_candidate_user_id_fkey FOREIGN KEY (candidate_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: orders orders_site_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.orders
     ADD CONSTRAINT orders_site_id_fkey FOREIGN KEY (site_id) REFERENCES public.sites(id) ON DELETE CASCADE;
+
+
+--
+-- Name: orders orders_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.orders
+    ADD CONSTRAINT orders_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
 
 
 --
@@ -1125,4 +1181,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('202611300002'),
     ('202611300003'),
     ('202612010001'),
-    ('202612290001');
+    ('202612290001'),
+    ('202612290002');

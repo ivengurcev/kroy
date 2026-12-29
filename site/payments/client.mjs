@@ -4,9 +4,16 @@ export async function paymentIsAvailable(signal) {
     return (await response.json()).enabled === true;
 }
 
+export async function loadCheckout(productId, signal) {
+    const response = await fetch(`/api/payments/checkout?${new URLSearchParams({ productId })}`, { signal, cache: 'no-store' });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    return result;
+}
+
 export function createPaymentStarter(productId, { onLoading, onError, navigate }) {
     let pending = false;
-    return async () => {
+    return async ({ email, phone }) => {
         if (pending) return;
         pending = true;
         onLoading(true);
@@ -16,7 +23,7 @@ export function createPaymentStarter(productId, { onLoading, onError, navigate }
         try {
             const response = await fetch('/api/payments/start', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store', signal: controller.signal,
-                body: JSON.stringify({ productId }),
+                body: JSON.stringify({ productId, email, phone }),
             });
             const result = await response.json().catch(() => null);
             if (!response.ok) {

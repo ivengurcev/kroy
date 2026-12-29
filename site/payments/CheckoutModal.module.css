@@ -1,0 +1,31 @@
+.content {
+    display: grid;
+    gap: var(--site-space-4);
+    overflow-wrap: anywhere;
+}
+
+.content p,
+.title {
+    margin: 0;
+}
+
+.title {
+    font: 600 var(--site-font-size-h3)/1.2 var(--site-font-heading);
+}
+
+.total {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--site-space-2);
+}
+
+.submit {
+    justify-self: center;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+}
+
+.error {
+    color: var(--site-color-danger);
+}

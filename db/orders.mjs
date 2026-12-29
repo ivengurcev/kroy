@@ -1,25 +1,28 @@
 import { randomBytes } from 'node:crypto';
 import { pool } from './client.mjs';
 import PaymentError from '../server/payments/paymentError.mjs';
-import { getProductForPayment } from './catalog.mjs';
+import { getProductForPayment, isPayableProduct } from './catalog.mjs';
+import { normalizeEmail } from './users.mjs';
 
 const ITEM_QUERY = `SELECT id, product_id AS "productId", name, type, unit_price AS "unitPrice", quantity
     FROM order_items WHERE order_id = $1 ORDER BY sort_order, id`;
-const ORDER_COLUMNS = `id, items_total AS total, currency, payment_status AS "paymentStatus",
+const ORDER_COLUMNS = `id, order_number AS "orderNumber", items_total AS total, currency, payment_status AS "paymentStatus",
     fulfillment_status AS "fulfillmentStatus", customer_phone AS "customerPhone", customer_email AS "customerEmail",
-    customer_extra AS "customerExtra", is_test AS "isTest", created_at AS "createdAt", paid_at AS "paidAt", completed_at AS "completedAt"`;
+    customer_extra AS "customerExtra", checkout_email AS "checkoutEmail", checkout_phone AS "checkoutPhone",
+    is_test AS "isTest", created_at AS "createdAt", paid_at AS "paidAt", completed_at AS "completedAt"`;
 
-export async function createOrder(siteId, productId, integration, origin) {
+export async function createOrder(siteId, productId, integration, origin, { userId, customerEmail, customerPhone } = {}) {
     const client = await pool.connect();
     try {
         await client.query('BEGIN');
         const product = await getProductForPayment(siteId, productId, client);
         if (!product) throw new PaymentError('Позиция недоступна для оплаты.', 404);
-        if (typeof product.price !== 'string' || !/^\d{1,10}\.\d{2}$/.test(product.price) || /^0+\.00$/.test(product.price)
-            || !['service', 'goods'].includes(product.type) || !product.name?.trim()) throw new PaymentError('Позиция недоступна для оплаты.', 400);
-        const { rows: [order] } = await client.query(`INSERT INTO orders (site_id, public_token, items_total, is_test, site_origin)
-            VALUES ($1, $2, $3, $4, $5) RETURNING id, public_token AS token`,
-        [siteId, randomBytes(32).toString('hex'), product.price, integration.settings.testMode === true, origin]);
+        if (!isPayableProduct(product)) throw new PaymentError('Позиция недоступна для оплаты.', 400);
+        const { rows: [order] } = await client.query(`INSERT INTO orders
+            (site_id, public_token, items_total, is_test, site_origin, user_id, checkout_email, checkout_phone)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, public_token AS token, order_number AS "orderNumber"`,
+        [siteId, randomBytes(32).toString('hex'), product.price, integration.settings.testMode === true, origin,
+            userId, customerEmail, customerPhone]);
         await client.query(`INSERT INTO order_items (order_id, product_id, name, type, unit_price, quantity)
             VALUES ($1, $2, $3, $4, $5, 1)`, [order.id, product.id, product.name, product.type, product.price]);
         await client.query(`INSERT INTO payments (site_id, order_id, provider, merchant_domain, amount, currency, is_test)
@@ -33,14 +36,15 @@ export async function createOrder(siteId, productId, integration, origin) {
     } finally { client.release(); }
 }
 
-export async function listOrders(siteId, status, offset = 0) {
+export async function listOrders(siteId, status, offset = 0, orderNumber = null) {
     const { rows } = await pool.query(`SELECT ${ORDER_COLUMNS},
         (SELECT name FROM order_items WHERE order_id = orders.id ORDER BY sort_order, id LIMIT 1) AS name
         FROM orders WHERE site_id = $1 AND ($2::text IS NULL
             OR ($2 = 'pending' AND payment_status = 'pending')
             OR ($2 = 'paid' AND payment_status = 'paid' AND fulfillment_status = 'pending')
             OR ($2 = 'completed' AND fulfillment_status = 'completed'))
-        ORDER BY created_at DESC, id DESC LIMIT 51 OFFSET $3`, [siteId, status || null, offset]);
+            AND ($4::bigint IS NULL OR order_number = $4)
+        ORDER BY created_at DESC, id DESC LIMIT 51 OFFSET $3`, [siteId, status || null, offset, orderNumber]);
     return { orders: rows.slice(0, 50), hasMore: rows.length > 50 };
 }
 
@@ -79,6 +83,28 @@ export async function saveOrderNotificationSettings(siteId, email) {
     await pool.query('UPDATE sites SET order_notification_email = $2 WHERE id = $1', [siteId, email || null]);
 }
 
+async function ensureBuyer(client, order) {
+    let userId = order.user_id;
+    if (!userId && order.checkout_email) {
+        const email = normalizeEmail(order.checkout_email);
+        const { rows: [created] } = await client.query(`INSERT INTO users (email)
+            VALUES ($1) ON CONFLICT (lower(email)) DO NOTHING RETURNING id`, [email]);
+        userId = created?.id;
+        if (!userId) {
+            // Read the committed winner of a concurrent purchase without changing its account.
+            const { rows: [existing] } = await client.query(
+                'SELECT id FROM users WHERE lower(email) = $1 FOR KEY SHARE', [email]);
+            userId = existing?.id;
+        }
+    }
+    if (userId) {
+        await client.query(`INSERT INTO site_memberships (site_id, user_id, role) VALUES ($1, $2, 'customer')
+            ON CONFLICT (site_id, user_id) DO NOTHING`, [order.site_id, userId]);
+    }
+    // An email entered at checkout can identify a candidate, but it does not establish ownership.
+    return order.user_id ? null : userId ?? null;
+}
+
 export async function applyProdamusPayment(siteId, event) {
     const client = await pool.connect();
     try {
@@ -100,9 +126,10 @@ export async function applyProdamusPayment(siteId, event) {
                 confirmed_at = CASE WHEN $4 = 'succeeded' THEN $6::timestamptz ELSE NULL END
                 WHERE site_id = $1 AND id = $2`, [siteId, payment.id, event.externalId, success ? 'succeeded' : 'failed', event.status, event.paidAt]);
             if (success && order.payment_status !== 'paid') {
+                const candidateUserId = await ensureBuyer(client, order);
                 await client.query(`UPDATE orders SET payment_status = 'paid', paid_at = $3, customer_phone = $4,
-                    customer_email = $5, customer_extra = $6 WHERE site_id = $1 AND id = $2`,
-                [siteId, order.id, event.paidAt, event.phone, event.email, event.extra]);
+                    customer_email = $5, customer_extra = $6, candidate_user_id = $7 WHERE site_id = $1 AND id = $2`,
+                [siteId, order.id, event.paidAt, event.phone, event.email, event.extra, candidateUserId]);
                 const { rows: [site] } = await client.query(`SELECT name, order_notification_email FROM sites WHERE id = $1`, [siteId]);
                 const { rows: contacts } = await client.query(`SELECT u.email FROM site_memberships sm JOIN users u ON u.id = sm.user_id
                     WHERE sm.site_id = $1 AND sm.role = 'admin' AND u.status = 'active'`, [siteId]);

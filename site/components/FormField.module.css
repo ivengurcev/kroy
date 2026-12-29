@@ -1,0 +1,29 @@
+.field {
+    display: grid;
+    gap: var(--site-space-2);
+    color: var(--site-color-text-secondary);
+    font: 500 var(--site-font-size-small)/var(--site-line-height) var(--site-font-body);
+}
+
+.field :is(input, textarea) {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    padding: var(--site-space-3) var(--site-space-4);
+    border: var(--site-line-width) solid var(--site-color-border);
+    border-radius: var(--site-radius-base);
+    color: var(--site-color-text);
+    font: 400 var(--site-font-size-body)/var(--site-line-height) var(--site-font-body);
+    background: var(--site-color-bg);
+}
+
+.field textarea {
+    resize: vertical;
+}
+
+.field :is(input, textarea):focus-visible {
+    border-color: var(--site-color-accent);
+    outline: var(--site-line-width-2) solid var(--site-color-accent);
+    outline-offset: 1px;
+}

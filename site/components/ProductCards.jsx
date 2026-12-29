@@ -1,22 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
-import { paymentIsAvailable, createPaymentStarter } from '../payments/client.mjs';
+import { useEffect, useState } from 'react';
+import { paymentIsAvailable } from '../payments/client.mjs';
+import CheckoutModal from '../payments/CheckoutModal.jsx';
 import styles from './ProductCards.module.css';
 
 export function ProductCard({ product, paymentEnabled }) {
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState('');
-    const start = useRef(null);
-    if (!start.current) start.current = createPaymentStarter(product.id, {
-        onLoading: setLoading, onError: setError, navigate: (url) => window.location.assign(url),
-    });
+    const [checkoutOpen, setCheckoutOpen] = useState(false);
     return <article className={styles.card}>
         {product.mediaId && <img className={styles.image} src={`/api/media/${product.mediaId}`} alt="" />}
         <div className={styles.body}><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}<div className={styles.footer}>
             <strong>{product.price} ₽</strong>
-            {paymentEnabled && Number(product.price) > 0 && <button className={styles.buy} type="button" disabled={loading} onClick={start.current}>
-                {loading ? 'Переход к оплате…' : product.type === 'service' ? 'Оплатить консультацию' : 'Купить'}
+            {paymentEnabled && Number(product.price) > 0 && <button className={styles.buy} type="button" onClick={() => setCheckoutOpen(true)}>
+                {product.type === 'service' ? 'Оплатить консультацию' : 'Купить'}
             </button>}
-        </div>{error && <p className={styles.error} role="alert">{error}</p>}</div>
+        </div></div>
+        {checkoutOpen && <CheckoutModal productId={product.id} onClose={() => setCheckoutOpen(false)} />}
     </article>;
 }
 

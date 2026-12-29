@@ -1,4 +1,4 @@
-import { Select } from '../ui/NativeControls.jsx';
+import { Input, Select } from '../ui/NativeControls.jsx';
 import { useEffect, useState } from 'react';
 import AdminPageShell from '../components/AdminPageShell.jsx';
 import { AdminListToolbar, AdminListField, Pagination } from '../components/AdminList.jsx';
@@ -25,6 +25,7 @@ async function read(response) {
 export default function SiteOrdersPage() {
     const [orders, setOrders] = useState([]);
     const [filter, setFilter] = useState('');
+    const [number, setNumber] = useState('');
     const [offset, setOffset] = useState(0);
     const [hasMore, setHasMore] = useState(false);
     const [status, setStatus] = useState('loading');
@@ -38,11 +39,12 @@ export default function SiteOrdersPage() {
     useEffect(() => {
         const controller = new AbortController();
         setStatus('loading'); setError('');
-        fetch(`/api/site/orders?status=${filter}&offset=${offset}`, { signal: controller.signal, cache: 'no-store' }).then(read)
+        const query = new URLSearchParams({ status: filter, offset, number });
+        fetch(`/api/site/orders?${query}`, { signal: controller.signal, cache: 'no-store' }).then(read)
             .then((result) => { setOrders(result.orders); setHasMore(result.hasMore); setStatus('success'); })
             .catch((cause) => { if (cause.name !== 'AbortError') { setError(cause.message); setStatus('error'); } });
         return () => controller.abort();
-    }, [filter, offset, revision]);
+    }, [filter, number, offset, revision]);
 
     useEffect(() => {
         const id = new URLSearchParams(window.location.search).get('order');
@@ -71,6 +73,10 @@ export default function SiteOrdersPage() {
     return <AdminPageShell title="Заказы" list status={status} errorMessage={error}>
         <div className={styles.content}>
             <AdminListToolbar actions={<Button size="compact" onClick={() => setRevision((value) => value + 1)}>Обновить</Button>}>
+                <AdminListField label="Поиск по номеру заказа">
+                    <Input type="search" inputMode="numeric" placeholder="Номер заказа" value={number}
+                        onChange={(event) => { setNumber(event.target.value.replace(/\D/g, '').slice(0, 19)); setOffset(0); }} />
+                </AdminListField>
                 <AdminListField label="Статус заказа">
                     <Select value={filter} onChange={(event) => { setFilter(event.target.value); setOffset(0); }}>
                         <option value="">Все заказы</option><option value="pending">Ожидает оплаты</option><option value="paid">Оплачен</option><option value="completed">Выполнен</option>
@@ -81,10 +87,10 @@ export default function SiteOrdersPage() {
                     <thead><tr><th>Дата</th><th>Заказ / услуга</th><th>Покупатель</th><th>Сумма</th><th>Статус</th></tr></thead>
                     <tbody>{orders.map((item) => <tr key={item.id} className={styles.orderRow} onClick={() => setSelected(item.id)}>
                         <td>{date(item.createdAt)}</td>
-                        <td><button className={styles.orderLink} type="button" onClick={(event) => { event.stopPropagation(); setSelected(item.id); }}>{item.name}</button><small>№ {item.id}</small>{item.isTest && <StatusBadge tone="warning">Тестовый</StatusBadge>}</td>
-                        <td>{item.customerEmail || 'Контакты пока неизвестны'}<small>{item.customerPhone}</small></td>
+                        <td><button className={styles.orderLink} type="button" onClick={(event) => { event.stopPropagation(); setSelected(item.id); }}>{item.name}</button><small>№ {item.orderNumber}</small>{item.isTest && <StatusBadge tone="warning">Тестовый</StatusBadge>}</td>
+                        <td>{item.customerEmail || item.checkoutEmail || 'Контакты пока неизвестны'}<small>{item.customerPhone || item.checkoutPhone}</small></td>
                         <td>{money(item.total, item.currency)}</td><td><OrderStatus order={item} /></td>
-                    </tr>)}{!orders.length && <tr><td className={listStyles.state} colSpan="5">{filter ? 'По заданным условиям ничего не найдено.' : 'Заказов пока нет.'}</td></tr>}</tbody>
+                    </tr>)}{!orders.length && <tr><td className={listStyles.state} colSpan="5">{filter || number ? 'По заданным условиям ничего не найдено.' : 'Заказов пока нет.'}</td></tr>}</tbody>
                 </Table>
             <Pagination page={offset / 50} hasNext={hasMore} onChange={(page) => setOffset(page * 50)} />
         </div>
@@ -95,10 +101,13 @@ export default function SiteOrdersPage() {
             {!order && !dialogError && <p role="status">Загрузка…</p>}
             {order && <>
                 <dl className={styles.details}>
-                    <dt>Номер заказа</dt><dd>{order.id}</dd><dt>Создан</dt><dd>{date(order.createdAt)}</dd>
+                    <dt>Номер заказа</dt><dd>{order.orderNumber}</dd><dt>Создан</dt><dd>{date(order.createdAt)}</dd>
                     <dt>Статус</dt><dd><OrderStatus order={order} /> {order.isTest && <StatusBadge tone="warning">Тестовый заказ</StatusBadge>}</dd>
                     <dt>Оплата</dt><dd>{order.paymentStatus === 'paid' ? 'Подтверждена Prodamus' : 'Не подтверждена'}</dd>
-                    <dt>Телефон</dt><dd>{order.customerPhone || 'Не указан'}</dd><dt>Email</dt><dd>{order.customerEmail || 'Не указан'}</dd>
+                    <dt>Телефон при оформлении</dt><dd>{order.checkoutPhone || 'Не указан'}</dd>
+                    <dt>Email при оформлении</dt><dd>{order.checkoutEmail || 'Не указан'}</dd>
+                    <dt>Телефон в Prodamus</dt><dd>{order.customerPhone || 'Не указан'}</dd>
+                    <dt>Email в Prodamus</dt><dd>{order.customerEmail || 'Не указан'}</dd>
                     <dt>Примечание</dt><dd>{order.customerExtra || '—'}</dd><dt>Оплачен</dt><dd>{date(order.paidAt)}</dd>
                     <dt>Выполнен</dt><dd>{date(order.completedAt)}</dd>
                 </dl>

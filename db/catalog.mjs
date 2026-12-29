@@ -216,3 +216,8 @@ export async function getProductForPayment(siteId, productId, client = pool) {
     );
     return product ?? null;
 }
+
+export function isPayableProduct(product) {
+    return product && typeof product.price === 'string' && /^\d{1,10}\.\d{2}$/.test(product.price)
+        && !/^0+\.00$/.test(product.price) && ['service', 'goods'].includes(product.type) && product.name?.trim();
+}

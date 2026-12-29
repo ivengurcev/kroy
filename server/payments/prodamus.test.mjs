@@ -91,9 +91,7 @@ test('posts exactly one signed position as documented form fields and returns a 
         assert.equal(String(options.body).includes(settings.secretKey), false);
         return new Response('https://payform.ru/Ab12/\n');
     });
-    assert.equal(await createProdamusPaymentLink(product, settings, 'oysite-test', null, {
-        customerPhone: '+79998887755', customerEmail: 'test@example.com',
-    }), 'https://payform.ru/Ab12/');
+    assert.equal(await createProdamusPaymentLink(product, settings, 'oysite-test'), 'https://payform.ru/Ab12/');
 });
 
 test('rejects unsafe request destinations before HTTP and refuses redirects, invalid links, errors and oversized responses', async (t) => {

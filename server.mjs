@@ -2,6 +2,7 @@ import { withApiDiagnostics } from './server/apiDiagnostics.mjs';
 import { configureHttpLogging } from './server/httpLogging.mjs';
 import { logger } from './server/logger.mjs';
 import createApp from '@vyaz/core/createApp.mjs';
+import { verifyAuthRedirect } from '@vyaz/core/server/auth.mjs';
 import auth, { hasAccess } from './server/auth.mjs';
 import deletePage from './server/api/deletePage.mjs';
 import getMedia from './server/api/getMedia.mjs';
@@ -21,7 +22,7 @@ import { getTemplates, createTemplate, getTemplate, putTemplate, deleteTemplate,
 import { getSiteContactSettings, patchSiteContactSettings } from './server/api/siteContact.mjs';
 import { deleteSiteCatalogCategory, deleteSiteCatalogProduct, getSiteCatalog, getSiteCatalogCategories, getSiteCatalogProducts, patchSiteCatalog, saveSiteCatalogCategory, saveSiteCatalogProduct } from './server/api/siteCatalog.mjs';
 import { getSitePayments, patchSitePaymentSettings, patchSitePaymentActivation, deleteSitePaymentSecretKey } from './server/api/sitePayments.mjs';
-import { getPaymentStatus, postPaymentStart } from './server/api/checkout.mjs';
+import { getCheckout, getPaymentStatus, postPaymentStart } from './server/api/checkout.mjs';
 import { getSiteOrders, getSiteOrder, postCompleteOrder, getPublicOrderStatus, postProdamusWebhook, getOrderNotifications, patchOrderNotifications } from './server/api/orders.mjs';
 import { deleteSiteReview, getSiteReviews, patchSiteReview, postReview, postSiteReview } from './server/api/reviews.mjs';
 import { deleteSiteMaterial, getSiteMaterial, getSiteMaterials, patchSiteMaterial, postSiteMaterial } from './server/api/materials.mjs';
@@ -29,6 +30,8 @@ import { deleteSiteMaterialSection, getSiteMaterialSections, patchSiteMaterialSe
 import { startOrderNotifications } from './server/notifications/orders.mjs';
 import { postPasswordReset, postPasswordResetRequest } from './server/api/passwordRecovery.mjs';
 import { postSiteInvitationAccept, postSiteInvitationLookup } from './server/api/siteInvitations.mjs';
+
+const optionalCheckoutAuth = verifyAuthRedirect(false, { auth });
 
 await createApp({
     configureApp: configureHttpLogging,
@@ -201,9 +204,14 @@ await createApp({
             getPaymentStatus,
         ],
         [
+            '/payments/checkout',
+            { method: 'GET' },
+            (c) => optionalCheckoutAuth(c, () => getCheckout(c)),
+        ],
+        [
             '/payments/start',
             { method: 'POST' },
-            postPaymentStart,
+            (c) => optionalCheckoutAuth(c, () => postPaymentStart(c)),
         ],
         [
             '/reviews',

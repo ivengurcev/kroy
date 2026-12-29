@@ -88,8 +88,8 @@ export async function createProdamusPaymentLink(product, settings, sys, order = 
     try { domain = normalizePayformDomain(settings.payformDomain); }
     catch { throw new PaymentError('Оплата временно недоступна.', 503); }
     const contacts = {
-        ...(pf2 && customerPhone ? { customer_phone: customerPhone } : {}),
-        ...(pf2 && customerEmail ? { customer_email: customerEmail } : {}),
+        ...(customerPhone ? { customer_phone: customerPhone } : {}),
+        ...(customerEmail ? { customer_email: customerEmail } : {}),
     };
     const contactValues = Object.values(contacts);
     const data = {
@@ -135,7 +135,7 @@ export async function createProdamusPaymentLink(product, settings, sys, order = 
 
     let details = {};
     if (contactValues.length) {
-        // PF2 can echo the signed request, including contacts, in its error body.
+        // The provider can echo the signed request, including contacts, in its error body.
         await response.body?.cancel().catch(() => {});
     } else {
         details = await describeRejection(response, settings.secretKey, signature, order?.returnUrl);

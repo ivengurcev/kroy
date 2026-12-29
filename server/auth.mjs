@@ -25,7 +25,7 @@ async function authorize(credentials) {
 async function findSessionUser(identity, version = 0) {
     if (!identity?.id || typeof identity.email !== 'string' || !Number.isInteger(version)) return null;
     const { rows: [user] } = await pool.query(
-        `SELECT id, is_superadmin
+        `SELECT id, email, phone, is_superadmin
          FROM users
          WHERE id = $1 AND lower(email) = lower($2) AND status = 'active' AND session_version = $3
            AND ($4 OR password_hash IS NOT NULL)`,
@@ -34,11 +34,15 @@ async function findSessionUser(identity, version = 0) {
     return user ?? null;
 }
 
-export async function hasAccess(authUser, requirements, c) {
+export async function getFullSessionUser(authUser) {
     const identity = authUser?.session?.user ?? authUser?.user ?? authUser?.token ?? authUser;
     const token = authUser?.token ?? identity;
-    if (identity?.accessLevel !== FULL_ACCESS || token.accessLevel !== FULL_ACCESS) return false;
-    const user = await findSessionUser(identity, token.sessionVersion);
+    if (identity?.accessLevel !== FULL_ACCESS || token.accessLevel !== FULL_ACCESS) return null;
+    return findSessionUser(identity, token.sessionVersion);
+}
+
+export async function hasAccess(authUser, requirements, c) {
+    const user = await getFullSessionUser(authUser);
     if (!user) return false;
     if (user.is_superadmin) return true;
 

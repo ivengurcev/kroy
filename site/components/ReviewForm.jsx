@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import FormField from './FormField.jsx';
 import styles from './ReviewForm.module.css';
 
 const MAX_WIDTH = 800;
@@ -211,9 +212,9 @@ export default function ReviewForm({ open, onClose }) {
     return <dialog className={styles.reviewDialog} ref={dialogRef} aria-labelledby={titleId} onClose={handleClose} onCancel={(event) => { event.preventDefault(); close(); }} onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
         {status === 'success' ? <div className={styles.successMessage} role="status"><h2 id={titleId}>Спасибо за отзыв</h2><p>Отзыв отправлен на модерацию.</p><button className={styles.formPrimaryButton} type="button" onClick={close}>Закрыть</button></div> : <form className={styles.reviewForm} onSubmit={submit}>
             <div className={styles.formHeader}><div><h2 id={titleId}>Оставить отзыв</h2><p>Отзыв появится на сайте после проверки.</p></div><button className={styles.closeButton} type="button" aria-label="Закрыть форму" disabled={status === 'submitting'} onClick={close}>×</button></div>
-            <label className={styles.formField}>Имя автора<input name="authorName" required maxLength="200" autoComplete="name" autoFocus /></label>
-            <label className={styles.formField}>Дополнительная подпись<input name="authorSubtitle" maxLength="300" /></label>
-            <label className={styles.formField}>Текст отзыва<textarea name="text" required maxLength="5000" rows="5" /></label>
+            <FormField label="Имя автора"><input name="authorName" required maxLength="200" autoComplete="name" autoFocus /></FormField>
+            <FormField label="Дополнительная подпись"><input name="authorSubtitle" maxLength="300" /></FormField>
+            <FormField label="Текст отзыва"><textarea name="text" required maxLength="5000" rows="5" /></FormField>
             <label className={styles.honeypot} aria-hidden="true">Сайт<input name="website" tabIndex="-1" autoComplete="off" /></label>
             <div className={styles.photoField}><span>Фотография</span><input className={styles.fileInput} ref={fileRef} type="file" accept="image/*" disabled={status === 'submitting' || status === 'photo-loading'} onChange={selectPhoto} /><div className={styles.photoActions}><button className={styles.formSecondaryButton} type="button" disabled={status === 'submitting' || status === 'photo-loading'} onClick={() => fileRef.current?.click()}>{status === 'photo-loading' ? 'Подготовка…' : photo ? 'Заменить фотографию' : 'Выбрать фотографию'}</button>{photo && <button className={styles.formTextButton} type="button" disabled={status === 'submitting' || status === 'photo-loading'} onClick={removePhoto}>Удалить</button>}</div></div>
             {photo && (photo.previewUnavailable ? <p>Предпросмотр недоступен. Изображение будет обработано при отправке.</p> : photo.originalFile ? <img className={styles.vectorPreview} src={photo.url} alt="" /> : <div className={styles.cropArea}><div className={styles.cropStage} ref={stageRef} tabIndex="0" aria-label="Положение фотографии. Используйте стрелки для перемещения" onKeyDown={moveWithKeyboard} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}><img className={styles.cropImage} ref={imageRef} src={photo.url} alt="" draggable="false" style={{ width: photo.width, height: photo.height, transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px)) scale(${displayScale()})` }} /></div><label className={styles.zoomField}>Масштаб<input type="range" min="1" max="3" step="0.01" value={zoom} disabled={status === 'submitting'} onChange={changeZoom} /></label></div>)}

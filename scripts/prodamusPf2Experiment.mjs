@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { pool } from '../db/client.mjs';
 import isUuid from '../server/api/isUuid.mjs';
-import { startPayment } from '../server/payments/checkout.mjs';
+import { normalizeCheckoutEmail, normalizeCheckoutPhone, startPayment } from '../server/payments/checkout.mjs';
 import PaymentError from '../server/payments/paymentError.mjs';
 import { getSiteSeoContext } from '../shared/seo.mjs';
 
@@ -39,9 +39,11 @@ try {
             throw new PaymentError('PF2 does not document --payment-method; choose it on the hosted payment form.');
         }
         if (!slug || !isUuid(productId) || extra.length) throw new PaymentError(usage);
-        const customerPhone = values.phone?.trim();
-        const customerEmail = values.email?.trim();
-        if (customerPhone === '' || customerEmail === '') throw new PaymentError('Omit unused contact options instead of passing empty values.');
+        const customerPhone = normalizeCheckoutPhone(values.phone);
+        const customerEmail = normalizeCheckoutEmail(values.email);
+        if ((values.phone !== undefined && !customerPhone) || (values.email !== undefined && !customerEmail)) {
+            throw new PaymentError('Provide a valid phone or email, or omit the option.');
+        }
         const returnOrigin = values['return-origin'];
         let origin = returnOrigin === undefined ? undefined : parseReturnOrigin(returnOrigin);
 
@@ -54,7 +56,7 @@ try {
             catch { throw new PaymentError('The site needs a configured public return domain or --return-origin.'); }
         }
 
-        const url = await startPayment(site.id, productId, origin, { customerPhone, customerEmail });
+        const url = await startPayment(site.id, productId, origin, { requirePf2: true, customerPhone, customerEmail });
         console.log(url);
     }
 } catch (error) {

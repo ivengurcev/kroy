@@ -13,4 +13,3 @@
 .buy:hover { background: var(--site-color-accent-hover); }
 .buy:disabled { opacity: .65; cursor: wait; }
 .buy:focus-visible { outline: var(--site-line-width-2) solid var(--site-color-accent); outline-offset: 3px; }
-.body .error { color: var(--site-color-danger); }
