@@ -29,38 +29,47 @@ export async function generateCustomerLink(siteId, userId, hostname, { showLink 
     const client = await pool.connect();
     try {
         await client.query('BEGIN');
-        const { rows: [member] } = await client.query(`SELECT lower(u.email) AS email, sm.customer_link_id AS id,
-            sm.customer_link_hostname AS hostname, sm.customer_link_email AS link_email,
-            sm.customer_link_hash AS hash, sm.customer_link_encrypted AS encrypted
-            FROM site_memberships sm JOIN users u ON u.id = sm.user_id
-            JOIN domains d ON d.site_id = sm.site_id AND d.hostname = $3
-            WHERE sm.site_id = $1 AND sm.user_id = $2 AND u.status = 'active'
-            FOR UPDATE OF sm FOR SHARE OF u, d`, [siteId, userId, hostname]);
-        if (!member || (member.hostname && member.hostname !== hostname) || (member.hash && member.link_email !== member.email)) {
-            await client.query('ROLLBACK');
-            return null;
-        }
-
-        let token;
-        if (!member.hash) {
-            const id = randomUUID();
-            token = randomBytes(32).toString('base64url');
-            const encrypted = PREFIX + encryptSecret(token, encryptionKey(), linkContext(siteId, userId, hostname, member.email, id));
-            await client.query(`UPDATE site_memberships SET customer_link_id = $3, customer_link_hostname = $4,
-                customer_link_email = $5, customer_link_hash = $6, customer_link_encrypted = $7, customer_link_revoked_at = NULL
-                WHERE site_id = $1 AND user_id = $2`, [siteId, userId, id, hostname, member.email, hashToken(token), encrypted]);
-        } else if (showLink) {
-            if (!member.encrypted.startsWith(PREFIX)) throw new Error('Unsupported customer link encryption format');
-            token = decryptSecret(member.encrypted.slice(PREFIX.length), encryptionKey(),
-                linkContext(siteId, userId, hostname, member.email, member.id));
-            if (hashToken(token) !== member.hash) throw new Error('Invalid stored customer link');
-        }
+        const link = await prepareCustomerLink(client, siteId, userId, hostname, { showLink, allowReissue: true });
         await client.query('COMMIT');
-        return showLink ? { hostname, token } : { hostname };
+        if (!link) return null;
+        return showLink ? { hostname, token: link.token } : { hostname };
     } catch (error) {
         await client.query('ROLLBACK').catch(() => {});
         throw error;
     } finally { client.release(); }
+}
+
+// The caller commits the link before using its token outside the database.
+export async function prepareCustomerLink(client, siteId, userId, hostname, { showLink, allowReissue, recipient }) {
+    const { rows: [member] } = await client.query(`SELECT lower(u.email) AS email, u.email AS recipient,
+        sm.customer_link_id AS id, sm.customer_link_hostname AS hostname, sm.customer_link_email AS link_email,
+        sm.customer_link_hash AS hash, sm.customer_link_encrypted AS encrypted, sm.customer_link_revoked_at AS revoked_at
+        FROM site_memberships sm JOIN users u ON u.id = sm.user_id
+        JOIN domains d ON d.site_id = sm.site_id AND d.hostname = $3
+        WHERE sm.site_id = $1 AND sm.user_id = $2 AND u.status = 'active'
+        FOR UPDATE OF sm FOR SHARE OF u, d`, [siteId, userId, hostname]);
+    if (!member || (recipient && recipient !== member.recipient)
+        || (member.revoked_at && !allowReissue)
+        || (member.hostname && member.hostname !== hostname) || (member.hash && member.link_email !== member.email)) {
+        return null;
+    }
+
+    let token;
+    let linkId = member.id;
+    if (!member.hash) {
+        linkId = randomUUID();
+        token = randomBytes(32).toString('base64url');
+        const encrypted = PREFIX + encryptSecret(token, encryptionKey(), linkContext(siteId, userId, hostname, member.email, linkId));
+        await client.query(`UPDATE site_memberships SET customer_link_id = $3, customer_link_hostname = $4,
+            customer_link_email = $5, customer_link_hash = $6, customer_link_encrypted = $7, customer_link_revoked_at = NULL
+            WHERE site_id = $1 AND user_id = $2`, [siteId, userId, linkId, hostname, member.email, hashToken(token), encrypted]);
+    } else if (showLink) {
+        if (!member.encrypted.startsWith(PREFIX)) throw new Error('Unsupported customer link encryption format');
+        token = decryptSecret(member.encrypted.slice(PREFIX.length), encryptionKey(),
+            linkContext(siteId, userId, hostname, member.email, linkId));
+        if (hashToken(token) !== member.hash) throw new Error('Invalid stored customer link');
+    }
+    return showLink ? { hostname, token, linkId } : { hostname, linkId };
 }
 
 export async function inspectCustomerLink(siteId, userId) {

@@ -200,7 +200,7 @@ await createApp({
         ['/site-invitations/accept', { method: 'POST' }, postSiteInvitationAccept],
         ['/site/seo', { method: 'PATCH', private: true }, patchSiteSeo],
         ['/payments/prodamus/webhook', { method: 'POST' }, postProdamusWebhook],
-        ['/payments/orders/:token', { method: 'GET' }, getPublicOrderStatus],
+        ['/payments/orders/:token', { method: 'GET' }, (c) => optionalSiteAuth(c, () => getPublicOrderStatus(c))],
         ['/site/orders', { method: 'GET', private: true }, getSiteOrders],
         ['/site/orders/:id', { method: 'GET', private: true }, getSiteOrder],
         ['/site/orders/:id/complete', { method: 'POST', private: true }, postCompleteOrder],

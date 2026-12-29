@@ -196,7 +196,7 @@ CREATE TABLE public.order_notifications (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     sent_at timestamp with time zone,
     next_attempt_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT order_notifications_event_check CHECK ((event = 'order.paid'::text))
+    CONSTRAINT order_notifications_event_check CHECK ((event = ANY (ARRAY['order.paid'::text, 'order.customer.paid'::text])))
 );
 
 
@@ -1256,4 +1256,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('202612290001'),
     ('202612290002'),
     ('202612290003'),
-    ('202612290004');
+    ('202612290004'),
+    ('202612290005');

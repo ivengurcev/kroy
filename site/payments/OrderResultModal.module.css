@@ -95,6 +95,13 @@
     background: var(--site-color-accent);
 }
 
+.ordersLink {
+    display: inline-flex;
+    box-sizing: border-box;
+    align-items: center;
+    text-decoration: none;
+}
+
 .primaryButton:hover {
     border-color: var(--site-color-accent-hover);
     background: var(--site-color-accent-hover);

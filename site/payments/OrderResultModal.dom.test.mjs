@@ -10,8 +10,8 @@ import { JSDOM } from 'jsdom';
 
 const bundle = new URL(`.order-result-${randomUUID()}.mjs`, import.meta.url);
 const token = 'a'.repeat(64);
-const orderId = '11111111-1111-4111-8111-111111111111';
-const pending = { id: orderId, paymentStatus: 'pending', fulfillmentStatus: 'pending' };
+const orderNumber = '100003';
+const pending = { orderNumber, paymentStatus: 'pending', fulfillmentStatus: 'pending' };
 let Modal;
 let OrderResultModal;
 let modalCss;
@@ -156,12 +156,35 @@ for (const [result, title, description] of [
         const dialog = container.querySelector('dialog');
         assert.equal(dialog.querySelector('h2').textContent, title);
         assert.ok(dialog.textContent.includes(description));
-        assert.equal(dialog.querySelector('dd').textContent, orderId);
+        assert.equal(dialog.querySelector('dd').textContent, orderNumber);
         assert.equal(dialog.textContent.includes('Тестовый заказ'), Boolean(result.isTest));
         await act(async () => { t.mock.timers.tick(3000); });
         assert.equal(fetch.mock.callCount(), 1);
     });
 }
+
+test('paid result shows the published My Orders action only when authorized; otherwise offers email or seller help', async (t) => {
+    const { window, container, render } = documentFixture(t, `/offers?oysite_order=${token}&keep=1#detail`);
+    const order = { ...pending, paymentStatus: 'paid', customerEmailExpected: true };
+    const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(order));
+    const element = createElement(OrderResultModal);
+    await render(element);
+    assert.equal(container.querySelector('dialog a'), null);
+    assert.match(container.querySelector('dialog').textContent, /будут отправлены на вашу электронную почту/);
+    const continueButton = [...container.querySelectorAll('dialog button')].find((item) => item.textContent === 'Продолжить');
+    await act(() => continueButton.click());
+    assert.equal(window.location.href, 'https://shop.example/offers?keep=1#detail');
+
+    fetch.mock.mockImplementation(async () => Response.json({ ...order, canOpenMyOrders: true }));
+    await act(() => {
+        window.history.pushState(null, '', `/offers?oysite_order=${token}#detail`);
+        window.dispatchEvent(new window.PopStateEvent('popstate'));
+    });
+    const link = container.querySelector('dialog a');
+    assert.equal(link.getAttribute('href'), '/my-orders');
+    assert.equal(link.textContent, 'Мои заказы');
+    assert.doesNotMatch(container.querySelector('dialog').textContent, /будут отправлены/);
+});
 
 test('invalid tokens open an invalid-order dialog without a request; server errors still offer manual refresh', async (t) => {
     const { window, container, render } = documentFixture(t, '/shop?oysite_order=#receipt');

@@ -3,6 +3,7 @@ import { pool } from './client.mjs';
 import PaymentError from '../server/payments/paymentError.mjs';
 import { getProductForPayment, isPayableProduct } from './catalog.mjs';
 import { normalizeEmail } from './users.mjs';
+import { normalizeCheckoutEmail } from '../shared/checkoutContacts.mjs';
 
 const ITEM_QUERY = `SELECT id, product_id AS "productId", name, type, unit_price AS "unitPrice", quantity
     FROM order_items WHERE order_id = $1 ORDER BY sort_order, id`;
@@ -75,10 +76,14 @@ export async function completeOrder(siteId, orderId) {
     return rowCount > 0;
 }
 
-export async function getPublicOrder(siteId, token) {
-    const { rows: [order] } = await pool.query(`SELECT id, payment_status AS "paymentStatus", fulfillment_status AS "fulfillmentStatus", is_test AS "isTest",
+export async function getPublicOrder(siteId, token, userId = null) {
+    const { rows: [order] } = await pool.query(`SELECT order_number AS "orderNumber", payment_status AS "paymentStatus",
+        fulfillment_status AS "fulfillmentStatus", is_test AS "isTest",
+        COALESCE(user_id = $3, false) AS "ownsOrder",
+        EXISTS (SELECT 1 FROM order_notifications n WHERE n.order_id = orders.id
+            AND n.event = 'order.customer.paid') AS "customerEmailExpected",
         (SELECT provider_status FROM payments WHERE payments.order_id = orders.id AND payments.site_id = orders.site_id ORDER BY created_at DESC LIMIT 1) AS "providerStatus"
-        FROM orders WHERE site_id = $1 AND public_token = $2`, [siteId, token]);
+        FROM orders WHERE site_id = $1 AND public_token = $2`, [siteId, token, userId]);
     return order ?? null;
 }
 
@@ -157,6 +162,17 @@ export async function applyProdamusPayment(siteId, event) {
                 };
                 await client.query(`INSERT INTO order_notifications (order_id, event, payload)
                     VALUES ($1, 'order.paid', $2::jsonb) ON CONFLICT (order_id, event) DO NOTHING`, [order.id, JSON.stringify(payload)]);
+                const customerId = order.user_id ?? candidateUserId;
+                if (process.env.CUSTOMER_ORDER_NOTIFICATIONS === '1' && customerId) {
+                    const { rows: [customer] } = await client.query(`SELECT email FROM users WHERE id = $1 AND status = 'active'
+                        AND ($2::boolean OR lower(email) = lower($3))`, [customerId, Boolean(order.user_id), order.checkout_email]);
+                    const to = normalizeCheckoutEmail(customer?.email);
+                    if (to && to === customer.email) {
+                        await client.query(`INSERT INTO order_notifications (order_id, event, payload)
+                            VALUES ($1, 'order.customer.paid', $2::jsonb) ON CONFLICT (order_id, event) DO NOTHING`,
+                        [order.id, JSON.stringify({ to })]);
+                    }
+                }
             }
         }
         await client.query('COMMIT');

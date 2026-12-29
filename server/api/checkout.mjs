@@ -1,7 +1,8 @@
 import getCurrentSite from './siteContext.mjs';
 import { isPlainObject } from '../../shared/pageFields.mjs';
 import isUuid from './isUuid.mjs';
-import { normalizeCheckoutEmail, normalizeCheckoutPhone, paymentAvailable, startPayment } from '../payments/checkout.mjs';
+import { paymentAvailable, startPayment } from '../payments/checkout.mjs';
+import { normalizeCheckoutEmail, normalizeCheckoutPhone } from '../../shared/checkoutContacts.mjs';
 import PaymentError from '../payments/paymentError.mjs';
 import { apiLog } from '../apiDiagnostics.mjs';
 import { getProductForPayment, isPayableProduct } from '../../db/catalog.mjs';

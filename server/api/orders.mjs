@@ -8,6 +8,9 @@ import { normalizeWebhook } from '../payments/webhook.mjs';
 import PaymentError from '../payments/paymentError.mjs';
 import { dispatchOrderNotifications } from '../notifications/orders.mjs';
 import { apiLog } from '../apiDiagnostics.mjs';
+import { getSiteSessionUser } from '../auth.mjs';
+import { getPublishedDynamicPage } from './sitePublicationState.mjs';
+import { MY_ORDERS_KEY, MY_ORDERS_PATH } from '../../shared/systemPages.mjs';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
@@ -51,13 +54,26 @@ export async function postCompleteOrder(c) {
     } catch (error) { return failure(c, error); }
 }
 
-export async function getPublicOrderStatus(c) {
+export async function getPublicOrderStatus(c, publicationOptions) {
     const token = c.req.param('token');
     if (!/^[a-f0-9]{64}$/.test(token)) return c.json({ error: 'Заказ не найден.' }, 404, NO_STORE);
     try {
         const site = await getCurrentSite(c);
-        const order = site && await getPublicOrder(site.id, token);
-        return order ? c.json(order, 200, NO_STORE) : c.json({ error: 'Заказ не найден.' }, 404, NO_STORE);
+        if (!site) return c.json({ error: 'Заказ не найден.' }, 404, NO_STORE);
+        const user = await getSiteSessionUser(c.get?.('authUser'), site);
+        const order = await getPublicOrder(site.id, token, user?.id);
+        if (!order) return c.json({ error: 'Заказ не найден.' }, 404, NO_STORE);
+        const { ownsOrder, ...status } = order;
+        let canOpenMyOrders = false;
+        if (ownsOrder && status.paymentStatus === 'paid') {
+            try {
+                const published = await getPublishedDynamicPage(site, MY_ORDERS_KEY, publicationOptions);
+                canOpenMyOrders = published?.path === MY_ORDERS_PATH;
+            } catch {
+                apiLog.warn('Could not resolve published customer orders page');
+            }
+        }
+        return c.json({ ...status, canOpenMyOrders }, 200, NO_STORE);
     } catch (error) { return failure(c, error); }
 }
 

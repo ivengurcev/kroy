@@ -1,7 +1,8 @@
 import { parseArgs } from 'node:util';
 import { pool } from '../db/client.mjs';
 import isUuid from '../server/api/isUuid.mjs';
-import { normalizeCheckoutEmail, normalizeCheckoutPhone, startPayment } from '../server/payments/checkout.mjs';
+import { startPayment } from '../server/payments/checkout.mjs';
+import { normalizeCheckoutEmail, normalizeCheckoutPhone } from '../shared/checkoutContacts.mjs';
 import PaymentError from '../server/payments/paymentError.mjs';
 import { getSiteSeoContext } from '../shared/seo.mjs';
 

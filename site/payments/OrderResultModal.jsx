@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Modal from '../components/Modal.jsx';
 import { SiteTheme } from '../runtime/SiteRoot.jsx';
+import { MY_ORDERS_PATH } from '../../shared/systemPages.mjs';
 import styles from './OrderResultModal.module.css';
 
 const ORDER_PARAMETER = 'oysite_order';
@@ -25,7 +26,7 @@ function orderResult(order, problem) {
             icon: 'check', title: 'Оплата подтверждена',
             description: order.fulfillmentStatus === 'completed'
                 ? 'Заказ оплачен и выполнен.'
-                : 'Ваш заказ оплачен. Владелец сайта получил ваш заказ.',
+                : 'Ваш заказ оплачен.',
         };
     }
     if (Object.hasOwn(failedStatuses, order?.providerStatus)) return { icon: 'alert', ...failedStatuses[order.providerStatus] };
@@ -76,6 +77,16 @@ function OrderStatus({ token, onClose, theme, tokens }) {
     }, [isValid, token, revision]);
 
     const result = orderResult(order, problem);
+    const paid = !problem && order?.paymentStatus === 'paid';
+    const showOrders = paid && order.canOpenMyOrders;
+
+    function openOrders(event) {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        onClose();
+        window.location.assign(MY_ORDERS_PATH);
+    }
+
     return <SiteTheme theme={theme} tokens={tokens} className={styles.theme}>
         <Modal open onClose={onClose} labelledBy={titleId} describedBy={descriptionId}>
             <div className={styles.content}>
@@ -84,13 +95,19 @@ function OrderStatus({ token, onClose, theme, tokens }) {
                     {order?.isTest && <p className={styles.testOrder}>Тестовый заказ</p>}
                     <h2 id={titleId} className={styles.title}>{result.title}</h2>
                     <p id={descriptionId} className={styles.description}>{result.description}</p>
-                    {order?.id && <dl className={styles.number}>
+                    {order?.orderNumber && <dl className={styles.number}>
                         <dt>Номер заказа</dt>
-                        <dd>{order.id}</dd>
+                        <dd>{order.orderNumber}</dd>
                     </dl>}
+                    {paid && !showOrders && <p className={styles.description}>{order.customerEmailExpected
+                        ? 'Информация о заказе и ссылка для доступа будут отправлены на вашу электронную почту.'
+                        : 'Если у вас есть письмо со ссылкой «Мои заказы», откройте его. Иначе обратитесь к продавцу.'}</p>}
                 </div>
                 <div className={styles.actions}>
-                    <button className={styles.primaryButton} type="button" onClick={onClose}>Закрыть</button>
+                    {showOrders && <a className={`${styles.primaryButton} ${styles.ordersLink}`} href={MY_ORDERS_PATH} data-native-navigation onClick={openOrders}>Мои заказы</a>}
+                    <button className={showOrders ? styles.secondaryButton : styles.primaryButton} type="button" onClick={onClose}>
+                        {paid && !showOrders ? 'Продолжить' : 'Закрыть'}
+                    </button>
                     {isValid && order?.paymentStatus !== 'paid' && <button className={styles.secondaryButton} type="button"
                         onClick={() => setRevision((value) => value + 1)}>Обновить статус</button>}
                 </div>

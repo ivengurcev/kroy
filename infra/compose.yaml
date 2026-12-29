@@ -34,6 +34,7 @@ services:
       AUTH_SECRET: "${KROY_DEV_AUTH_SECRET:-kroy-compose-development-secret}"
       PAYMENT_ENCRYPTION_KEY: "${PAYMENT_ENCRYPTION_KEY:-kroy-compose-development-payment-secret}"
       CUSTOMER_LINK_ENCRYPTION_KEY: "${CUSTOMER_LINK_ENCRYPTION_KEY:-}"
+      CUSTOMER_ORDER_NOTIFICATIONS: "${CUSTOMER_ORDER_NOTIFICATIONS:-0}"
       NGINX_CONFIG_DIR: /app/dist/kroy/nginx-dev
       NGINX_SITES_ROOT: /app/dist/sites
       NGINX_UPSTREAM: app:3000
