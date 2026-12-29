@@ -5,16 +5,21 @@ import getHostname from './api/getHostname.mjs';
 import { logger, setRequestLogContext } from './logger.mjs';
 
 const log = logger.child({ module: 'auth' });
+const FULL_ACCESS = 'full';
+const CUSTOMER_ACCESS = 'customer';
 
 async function authorize(credentials) {
     if (typeof credentials?.email !== 'string' || !credentials.email.trim()
         || typeof credentials?.password !== 'string' || !credentials.password) return null;
 
     const user = await findUserByEmail(credentials.email);
-    if (!user || user.status !== 'active'
+    if (!user || user.status !== 'active' || user.password_hash === null
         || !(await verifyPassword(credentials.password, user.password_hash))) return null;
 
-    return { id: user.id, email: user.email, is_superadmin: user.is_superadmin, sessionVersion: user.session_version };
+    return {
+        id: user.id, email: user.email, is_superadmin: user.is_superadmin,
+        sessionVersion: user.session_version, accessLevel: FULL_ACCESS,
+    };
 }
 
 async function findSessionUser(identity, version = 0) {
@@ -22,15 +27,18 @@ async function findSessionUser(identity, version = 0) {
     const { rows: [user] } = await pool.query(
         `SELECT id, is_superadmin
          FROM users
-         WHERE id = $1 AND lower(email) = lower($2) AND status = 'active' AND session_version = $3`,
-        [identity.id, identity.email, version],
+         WHERE id = $1 AND lower(email) = lower($2) AND status = 'active' AND session_version = $3
+           AND ($4 OR password_hash IS NOT NULL)`,
+        [identity.id, identity.email, version, identity.accessLevel === CUSTOMER_ACCESS],
     );
     return user ?? null;
 }
 
 export async function hasAccess(authUser, requirements, c) {
     const identity = authUser?.session?.user ?? authUser?.user ?? authUser?.token ?? authUser;
-    const user = await findSessionUser(identity, (authUser?.token ?? identity)?.sessionVersion);
+    const token = authUser?.token ?? identity;
+    if (identity?.accessLevel !== FULL_ACCESS || token.accessLevel !== FULL_ACCESS) return false;
+    const user = await findSessionUser(identity, token.sessionVersion);
     if (!user) return false;
     if (user.is_superadmin) return true;
 
@@ -69,9 +77,12 @@ export default function auth({ AUTH_URL, CredentialsProvider }) {
                     token.email = user.email;
                     token.is_superadmin = user.is_superadmin;
                     token.sessionVersion = user.sessionVersion;
+                    token.accessLevel = user.accessLevel;
                     return token;
                 }
-                // JWTs issued before versioning represent version 0.
+                // Before access levels, this Auth.js instance issued only password sessions.
+                if (token.accessLevel === undefined) token.accessLevel = FULL_ACCESS;
+                if (token.accessLevel !== FULL_ACCESS && token.accessLevel !== CUSTOMER_ACCESS) return null;
                 return await findSessionUser(token, token.sessionVersion) ? token : null;
             },
             session({ session, token }) {
@@ -80,6 +91,7 @@ export default function auth({ AUTH_URL, CredentialsProvider }) {
                     email: token.email,
                     is_superadmin: token.is_superadmin === true,
                     sessionVersion: token.sessionVersion ?? 0,
+                    accessLevel: token.accessLevel,
                 };
                 return session;
             },

@@ -4,7 +4,7 @@ import { hashPassword } from './passwords.mjs';
 import { normalizeEmail } from './users.mjs';
 
 const tokenHash = (siteId, token) => createHash('sha256').update(`${siteId}:${token}`).digest('hex');
-const eligibleAdmin = `u.status = 'active' AND NOT u.is_superadmin
+const eligibleAdmin = `u.status = 'active' AND NOT u.is_superadmin AND u.password_hash IS NOT NULL
     AND EXISTS (SELECT 1 FROM site_memberships sm
         WHERE sm.user_id = u.id AND sm.site_id = $2 AND sm.role = 'admin')`;
 const validToken = `password_reset_token_hash = $1

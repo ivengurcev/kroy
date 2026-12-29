@@ -43,6 +43,9 @@ test('site invitations are emailed, site-bound, replaceable, and redeemed once',
     const email = `admin-${suffix}@example.test`;
     const tampered = `tampered-${suffix}@example.test`;
     const duplicate = `duplicate-${suffix}@example.test`;
+    const passwordless = `passwordless-${suffix}@example.test`;
+    const privileged = `privileged-${suffix}@example.test`;
+    const blocked = `blocked-${suffix}@example.test`;
     const password = 'invited administrator password';
     const { rows: [site, otherSite] } = await pool.query(`INSERT INTO sites (slug, name, seo)
         VALUES ($1, 'Target site', $3), ($2, 'Other site', '{}') RETURNING id`,
@@ -52,7 +55,8 @@ test('site invitations are emailed, site-bound, replaceable, and redeemed once',
         await pool.query('DELETE FROM site_memberships WHERE site_id = ANY($1::uuid[])', [siteIds]);
         await pool.query('DELETE FROM domains WHERE site_id = ANY($1::uuid[])', [siteIds]);
         await pool.query('DELETE FROM sites WHERE id = ANY($1::uuid[])', [siteIds]);
-        await pool.query('DELETE FROM users WHERE lower(email) = ANY($1::text[])', [[email, tampered, duplicate]]);
+        await pool.query('DELETE FROM users WHERE lower(email) = ANY($1::text[])',
+            [[email, tampered, duplicate, passwordless, privileged, blocked]]);
     });
     await pool.query(`INSERT INTO domains (site_id, hostname) VALUES ($1, $3), ($1, $4), ($2, $5)`,
         [site.id, otherSite.id, host, `a-${slug}.example.test`, otherHost]);
@@ -141,4 +145,30 @@ test('site invitations are emailed, site-bound, replaceable, and redeemed once',
     await assertResponse(await postSiteInvitationAccept(context(host, { token: duplicateToken, password })), 409, { error: 'email_exists' });
     await assertResponse(await postSiteInvitationLookup(context(host, { token: duplicateToken })), 200, { email: duplicate });
     assert.equal(await hasAccess(await authorize({ email: existing.email, password: 'existing user password' }), {}, context(host, {})), false);
+
+    const { rows: [buyer] } = await pool.query(`INSERT INTO users (email, phone)
+        VALUES ($1, '+15555550199') RETURNING id`, [passwordless]);
+    await pool.query(`INSERT INTO site_memberships (site_id, user_id, role)
+        VALUES ($1, $3, 'customer'), ($2, $3, 'customer')`, [site.id, otherSite.id, buyer.id]);
+    const [buyerToken, otherToken] = await Promise.all([
+        issueSiteInvitation(passwordless, site.id),
+        issueSiteInvitation(passwordless, otherSite.id),
+    ]);
+    await assertResponse(await postSiteInvitationAccept(context(host, { token: buyerToken, password })), 200, { ok: true });
+    await assertResponse(await postSiteInvitationAccept(context(otherHost, { token: otherToken, password: 'different password' })),
+        409, { error: 'email_exists' });
+    assert.equal(await authorize({ email: passwordless, password: 'different password' }), null);
+    const activated = await authorize({ email: passwordless, password });
+    assert.equal(activated.id, buyer.id);
+    assert.equal(activated.sessionVersion, 1);
+    assert.equal(await hasAccess(activated, {}, context(host, {})), true);
+    assert.equal(await hasAccess(activated, {}, context(otherHost, {})), false);
+    assert.deepEqual((await pool.query('SELECT phone FROM users WHERE id = $1', [buyer.id])).rows, [{ phone: '+15555550199' }]);
+    assert.deepEqual(new Map((await pool.query('SELECT site_id, role FROM site_memberships WHERE user_id = $1',
+        [buyer.id])).rows.map(({ site_id, role }) => [site_id, role])), new Map([[site.id, 'admin'], [otherSite.id, 'customer']]));
+
+    await pool.query(`INSERT INTO users (email, status, is_superadmin)
+        VALUES ($1, 'active', true), ($2, 'blocked', false)`, [privileged, blocked]);
+    assert.equal(await issueSiteInvitation(privileged, site.id), null);
+    assert.equal(await issueSiteInvitation(blocked, site.id), null);
 });

@@ -12,7 +12,7 @@ const linkErrors = {
     expired_token: 'Срок действия приглашения истёк. Запросите новое приглашение.',
     consumed_token: 'Приглашение уже использовано. Войдите в свой аккаунт.',
     superseded_token: 'Это приглашение заменено. Откройте ссылку из последнего письма.',
-    email_exists: 'Аккаунт с таким email уже существует.',
+    email_exists: 'Аккаунт с таким email уже существует и не может принять это приглашение.',
 };
 const requestErrors = {
     rate_limited: 'Слишком много попыток. Попробуйте позже.',
@@ -86,9 +86,9 @@ export default function SiteInvitationForm() {
 
     return (
         <>
-            <h1 className={styles.title}>Создание аккаунта</h1>
+            <h1 className={styles.title}>Приглашение администратора</h1>
             {done ? (
-                <p className={styles.subtitle} role="status">Аккаунт создан. Теперь можно войти.</p>
+                <p className={styles.subtitle} role="status">Приглашение принято. Теперь можно войти.</p>
             ) : linkErrors[error] || (!email && error) ? (
                 <p className={styles.error} role="alert">
                     {linkErrors[error] ?? requestErrors[error] ?? 'Не удалось проверить приглашение. Обновите страницу.'}
@@ -106,9 +106,9 @@ export default function SiteInvitationForm() {
                     <FormField label="Повторите пароль">
                         <Input type="password" name="confirmPassword" autoComplete="new-password" maxLength={1024} required />
                     </FormField>
-                    {error && <FormError>{requestErrors[error] ?? 'Не удалось создать аккаунт. Попробуйте ещё раз.'}</FormError>}
+                    {error && <FormError>{requestErrors[error] ?? 'Не удалось принять приглашение. Попробуйте ещё раз.'}</FormError>}
                     <Button className={styles.submit} variant="primary" type="submit" disabled={pending}>
-                        {pending ? 'Создаём аккаунт…' : 'Создать аккаунт'}
+                        {pending ? 'Принимаем приглашение…' : 'Принять приглашение'}
                     </Button>
                 </ValidatedForm>
             )}

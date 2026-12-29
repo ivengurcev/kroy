@@ -20,7 +20,8 @@ SET row_security = off;
 --
 
 CREATE TYPE public.site_role AS ENUM (
-    'admin'
+    'admin',
+    'customer'
 );
 
 
@@ -405,13 +406,14 @@ CREATE TABLE public.sites (
 CREATE TABLE public.users (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     email text NOT NULL,
-    password_hash text NOT NULL,
+    password_hash text,
     is_superadmin boolean DEFAULT false NOT NULL,
     status text DEFAULT 'active'::text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     password_reset_token_hash text,
     password_reset_expires_at timestamp with time zone,
     session_version integer DEFAULT 0 NOT NULL,
+    phone text,
     CONSTRAINT users_status_check CHECK ((status = ANY (ARRAY['active'::text, 'blocked'::text])))
 );
 
@@ -1122,4 +1124,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('202611300001'),
     ('202611300002'),
     ('202611300003'),
-    ('202612010001');
+    ('202612010001'),
+    ('202612290001');

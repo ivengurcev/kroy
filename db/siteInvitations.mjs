@@ -17,7 +17,8 @@ export async function issueSiteInvitation(email, siteId) {
         await client.query(`UPDATE site_invitations SET superseded_at = clock_timestamp()
             WHERE site_id = $1 AND email = $2 AND accepted_at IS NULL AND superseded_at IS NULL`, [siteId, normalizedEmail]);
         // Check after locking the previous invitation: redemption may have just created the user.
-        if (await findUserByEmail(normalizedEmail, client)) {
+        const user = await findUserByEmail(normalizedEmail, client);
+        if (user && (user.password_hash !== null || user.status !== 'active' || user.is_superadmin)) {
             await client.query('ROLLBACK');
             return null;
         }
@@ -64,13 +65,21 @@ export async function acceptSiteInvitation(token, password, siteId) {
             return invitation;
         }
         const { rows: [user] } = await client.query(`INSERT INTO users (email, password_hash)
-            VALUES ($1, $2) ON CONFLICT (lower(email)) DO NOTHING RETURNING id`, [invitation.email, passwordHash]);
+            VALUES ($1, $2)
+            ON CONFLICT (lower(email)) DO UPDATE SET
+                password_hash = EXCLUDED.password_hash,
+                session_version = users.session_version + 1,
+                password_reset_token_hash = NULL,
+                password_reset_expires_at = NULL
+            WHERE users.password_hash IS NULL AND users.status = 'active' AND NOT users.is_superadmin
+            RETURNING id`, [invitation.email, passwordHash]);
         if (!user) {
             await client.query('ROLLBACK');
             return { error: 'email_exists' };
         }
         await client.query(`INSERT INTO site_memberships (site_id, user_id, role)
-            VALUES ($1, $2, 'admin')`, [siteId, user.id]);
+            VALUES ($1, $2, 'admin')
+            ON CONFLICT (site_id, user_id) DO UPDATE SET role = EXCLUDED.role`, [siteId, user.id]);
         const { rowCount } = await client.query(`UPDATE site_invitations SET accepted_at = clock_timestamp()
             WHERE token_hash = $1 AND site_id = $2 AND expires_at > clock_timestamp()`, [hash, siteId]);
         if (!rowCount) {

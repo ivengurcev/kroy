@@ -25,13 +25,13 @@ export async function inviteSiteAdmin(slug, address) {
 
     const link = authLink(site.hostname, 'invitation=accept');
     const token = await issueSiteInvitation(email, site.id);
-    if (!token) return 'Пользователь с таким email уже существует. Используйте site:user:add.';
+    if (!token) return 'Пользователь с таким email уже существует и не может принять приглашение. Для аккаунта с паролем используйте site:user:add.';
 
     link.hash = new URLSearchParams({ token }).toString();
     await sendEmail({
         to: email,
         subject: 'Приглашение администратора Oysite',
-        text: `Вас пригласили управлять сайтом ${site.hostname}. Чтобы создать аккаунт, откройте ссылку:\n${link.href}\n\n`
+        text: `Вас пригласили управлять сайтом ${site.hostname}. Чтобы принять приглашение и задать пароль, откройте ссылку:\n${link.href}\n\n`
             + 'Ссылка действует 7 дней и используется один раз.',
     });
     return null;

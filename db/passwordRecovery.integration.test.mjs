@@ -39,6 +39,10 @@ test('password recovery and CLI password changes revoke old sessions and restore
     const { id, email } = await createTestUser('admin');
     const root = await createTestUser('root', true);
     const blocked = await createTestUser('blocked');
+    const customer = await createTestUser('customer');
+    const { rows: [passwordless] } = await pool.query('INSERT INTO users (email) VALUES ($1) RETURNING id, email',
+        [`passwordless-${suffix}@example.test`]);
+    userIds.push(passwordless.id);
     const request = { req: { header: (name) => name === 'Host' ? hostname : undefined } };
     const pageRoute = { path: '/admin', isPrivate: true };
     const apiRequirements = { method: 'GET', private: true };
@@ -50,6 +54,7 @@ test('password recovery and CLI password changes revoke old sessions and restore
     await pool.query(`INSERT INTO site_memberships (site_id, user_id, role)
         SELECT $1, id, 'admin' FROM users WHERE id = ANY($2::uuid[])`, [site.id, userIds]);
     await pool.query("UPDATE users SET status = 'blocked' WHERE id = $1", [blocked.id]);
+    await pool.query("UPDATE site_memberships SET role = 'customer' WHERE site_id = $1 AND user_id = $2", [site.id, customer.id]);
 
     const config = auth({ AUTH_URL: '/auth', CredentialsProvider: (options) => ({ ...options, type: 'credentials', id: 'credentials' }) });
     const { providers: [{ authorize }], callbacks: { jwt }, secret } = config;
@@ -60,16 +65,19 @@ test('password recovery and CLI password changes revoke old sessions and restore
             { ...config, trustHost: true });
     };
     const legacy = { id, email, is_superadmin: false };
+    const expectedSession = (sessionVersion) => ({ ...legacy, sessionVersion, accessLevel: 'full' });
     const beforeReset = await jwt({ token: {}, user: await authorize({ email, password: originalPassword }) });
     assert.equal(beforeReset.sessionVersion, 0);
     const legacySession = await (await readSession(legacy)).json();
-    assert.deepEqual(legacySession.user, { ...legacy, sessionVersion: 0 });
-    await assertProtectedAccess(legacySession, legacy, true);
+    assert.deepEqual(legacySession.user, expectedSession(0));
+    await assertProtectedAccess(legacySession, await jwt({ token: { ...legacy } }), true);
 
     assert.equal(await issuePasswordReset(`missing-${email}`, site.id), null);
     assert.equal(await issuePasswordReset(email, otherSite.id), null);
     assert.equal(await issuePasswordReset(root.email, site.id), null);
     assert.equal(await issuePasswordReset(blocked.email, site.id), null);
+    assert.equal(await issuePasswordReset(customer.email, site.id), null);
+    assert.equal(await issuePasswordReset(passwordless.email, site.id), null);
 
     const sent = Promise.withResolvers();
     for (const name of ['SMTP_KEY_ID', 'SMTP_KEY_SECRET', 'MAIL_FROM']) {
@@ -103,7 +111,7 @@ test('password recovery and CLI password changes revoke old sessions and restore
     const superseded = new URLSearchParams(link.hash.slice(1)).get('token');
 
     const expired = await issuePasswordReset(email.toUpperCase(), site.id);
-    const { rows: [record] } = await pool.query(`SELECT password_reset_token_hash AS hash,
+    const { rows: [record] } = await pool.query(`SELECT password_reset_token_hash AS hash, password_hash,
         extract(epoch FROM password_reset_expires_at - clock_timestamp())::float8 AS remaining
         FROM users WHERE id = $1`, [id]);
     assert.equal(record.hash, createHash('sha256').update(`${site.id}:${expired}`).digest('hex'));
@@ -116,14 +124,17 @@ test('password recovery and CLI password changes revoke old sessions and restore
     assert.equal(await resetPassword('malformed', newPassword, site.id), false);
 
     const beforeResetSession = await (await readSession(beforeReset)).json();
-    assert.deepEqual(beforeResetSession.user, { ...legacy, sessionVersion: 0 });
+    assert.deepEqual(beforeResetSession.user, expectedSession(0));
     await assertProtectedAccess(beforeResetSession, beforeReset, true);
     const valid = await issuePasswordReset(email, site.id);
     await pool.query("INSERT INTO site_memberships (site_id, user_id, role) VALUES ($1, $2, 'admin')", [otherSite.id, id]);
     assert.equal(await resetPassword(valid, newPassword, otherSite.id), false);
-    await pool.query('DELETE FROM site_memberships WHERE site_id = $1 AND user_id = $2', [site.id, id]);
+    await pool.query("UPDATE site_memberships SET role = 'customer' WHERE site_id = $1 AND user_id = $2", [site.id, id]);
     assert.equal(await resetPassword(valid, newPassword, site.id), false);
-    await pool.query("INSERT INTO site_memberships (site_id, user_id, role) VALUES ($1, $2, 'admin')", [site.id, id]);
+    await pool.query("UPDATE site_memberships SET role = 'admin' WHERE site_id = $1 AND user_id = $2", [site.id, id]);
+    await pool.query('UPDATE users SET password_hash = NULL WHERE id = $1', [id]);
+    assert.equal(await resetPassword(valid, newPassword, site.id), false);
+    await pool.query('UPDATE users SET password_hash = $2 WHERE id = $1', [id, record.password_hash]);
     const consume = () => postPasswordReset(recoveryContext(hostname, { token: valid, password: newPassword }));
     assert.deepEqual((await Promise.all([consume(), consume()])).map((result) => result.status).sort(), [200, 400]);
     assert.equal(await resetPassword(valid, originalPassword, site.id), false);
@@ -137,7 +148,7 @@ test('password recovery and CLI password changes revoke old sessions and restore
     const afterReset = await jwt({ token: {}, user: await authorize({ email, password: newPassword }) });
     assert.equal(afterReset.sessionVersion, 1);
     const session = await (await readSession(afterReset)).json();
-    assert.deepEqual(session.user, { ...legacy, sessionVersion: 1 });
+    assert.deepEqual(session.user, expectedSession(1));
     await assertProtectedAccess(session, afterReset, true);
     assert.deepEqual((await pool.query(`SELECT password_reset_token_hash, password_reset_expires_at
         FROM users WHERE id = $1`, [id])).rows[0], {
@@ -154,7 +165,7 @@ test('password recovery and CLI password changes revoke old sessions and restore
     assert.equal(await authorize({ email, password: newPassword }), null);
     const afterCliChange = await jwt({ token: {}, user: await authorize({ email, password: cliPassword }) });
     const cliSession = await (await readSession(afterCliChange)).json();
-    assert.deepEqual(cliSession.user, { ...legacy, sessionVersion: 2 });
+    assert.deepEqual(cliSession.user, expectedSession(2));
     await assertProtectedAccess(cliSession, afterCliChange, true);
     const rootToken = await jwt({ token: {}, user: await authorize({ email: root.email, password: originalPassword }) });
     assert.equal(await changeUserPassword(root.email, cliPassword), true);
