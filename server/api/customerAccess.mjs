@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { bodyLimit } from 'hono/body-limit';
-import { CUSTOMER_ACCESS_PATH, CUSTOMER_CALLBACK_PATH } from '../authLink.mjs';
+import { CUSTOMER_ACCESS_PATH, CUSTOMER_CALLBACK_PATH, isCustomerAccessOrigin } from '../authLink.mjs';
 import getCurrentSite from './siteContext.mjs';
+import getRequestOrigin from './requestOrigin.mjs';
 import { noStore } from './authRequests.mjs';
 import { MY_ORDERS_KEY, MY_ORDERS_PATH } from '../../shared/systemPages.mjs';
 import { getPublishedDynamicPage } from './sitePublicationState.mjs';
@@ -63,6 +64,7 @@ export function configureCustomerAccess(app) {
 }
 
 export async function getCustomerAccessPage(c, publicationOptions) {
+    if (!isCustomerAccessOrigin(getRequestOrigin(c))) return c.text('Ссылка недоступна на этом адресе.', 404, headers);
     const site = await getCurrentSite(c);
     if (!site) return c.text('Сайт не найден.', 404, headers);
     const published = await getPublishedDynamicPage(site, MY_ORDERS_KEY, publicationOptions);

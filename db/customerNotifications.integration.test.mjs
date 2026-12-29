@@ -4,12 +4,15 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { after } from 'node:test';
+import { Hono } from 'hono';
 import { pool } from './client.mjs';
 import { createOrder, saveOrderNotificationSettings } from './orders.mjs';
 import { createUser } from './users.mjs';
 import { savePaymentIntegration } from './sitePaymentIntegrations.mjs';
 import { authenticateCustomerLink, inspectCustomerLink, revokeCustomerLink } from './customerLinks.mjs';
 import { getPublicOrderStatus, postProdamusWebhook } from '../server/api/orders.mjs';
+import { getCustomerAccessPage } from '../server/api/customerAccess.mjs';
+import { CUSTOMER_ACCESS_PATH } from '../server/authLink.mjs';
 import { dispatchOrderNotifications, setOrderNotificationTransport } from '../server/notifications/orders.mjs';
 import { signProdamusRequest } from '../server/payments/prodamus.mjs';
 import { MY_ORDERS_KEY, MY_ORDERS_PATH } from '../shared/systemPages.mjs';
@@ -59,7 +62,7 @@ test('customer-paid mail is independent, addressed safely and retried with the s
     const { rows: [page] } = await pool.query('SELECT id FROM pages WHERE site_id = $1 AND system_key = $2', [site.id, MY_ORDERS_KEY]);
     const { rows: [product] } = await pool.query(`INSERT INTO products (site_id, name, price, type)
         VALUES ($1, '<Консультация>', 499, 'service') RETURNING id`, [site.id]);
-    const create = (host, buyer) => createOrder(site.id, product.id, integration, `https://${host}`, buyer);
+    const create = (host, buyer, scheme = 'https') => createOrder(site.id, product.id, integration, `${scheme}://${host}`, buyer);
     const guest = await create(originalHost, { customerEmail: buyerEmail });
     const owned = await create(primaryHost, { userId: account.id, customerEmail: 'checkout-edit@example.test' });
 
@@ -200,4 +203,51 @@ test('customer-paid mail is independent, addressed safely and retried with the s
     assert.equal(attempt.filter(({ to }) => to === buyerEmail).length, count);
     assert.ok((await queue(revoked))[1].sent_at);
     assert.equal((await inspectCustomerLink(site.id, buyer.id)).status, 'revoked');
+
+    await t.test('a localhost checkout waits for its own published route and keeps its port', async (t) => {
+        const previousMode = process.env.NODE_ENV;
+        const previousOrigin = process.env.KROY_DEV_ORIGIN;
+        t.after(() => {
+            if (previousMode === undefined) delete process.env.NODE_ENV;
+            else process.env.NODE_ENV = previousMode;
+            if (previousOrigin === undefined) delete process.env.KROY_DEV_ORIGIN;
+            else process.env.KROY_DEV_ORIGIN = previousOrigin;
+        });
+        const hostname = `${slug}.localhost`;
+        const authority = `${hostname}:9147`;
+        const app = new Hono();
+        app.get(CUSTOMER_ACCESS_PATH, (c) => getCustomerAccessPage(c, publication));
+        const accessPage = () => app.request(`http://${authority}${CUSTOMER_ACCESS_PATH}`, { headers: { Host: authority } });
+        const email = `local-${suffix}@example.test`;
+        await pool.query('INSERT INTO domains (site_id, hostname) VALUES ($1, $2)', [site.id, hostname]);
+        const local = await create(authority, { customerEmail: email }, 'http');
+        setOrderNotificationTransport(null);
+        await pay(local, '510005');
+        users.push((await pool.query('SELECT id FROM users WHERE email = $1', [email])).rows[0].id);
+        setOrderNotificationTransport(send);
+        const localMail = () => attempt.find(({ to }) => to === email);
+
+        process.env.NODE_ENV = 'production';
+        await publish([originalHost, primaryHost, hostname]);
+        await dispatch();
+        assert.equal((await accessPage()).status, 404);
+        assert.equal(localMail(), undefined);
+        assert.equal((await queue(local))[0].deferred, true);
+
+        process.env.NODE_ENV = 'development';
+        process.env.KROY_DEV_ORIGIN = 'http://localhost:8080';
+        await publish([originalHost, primaryHost]);
+        assert.match(await (await accessPage()).text(), /data-orders-published="false"/);
+        await due();
+        await dispatch();
+        assert.equal(localMail(), undefined, 'public publication is not a fallback for local checkout');
+        assert.equal((await queue(local))[0].deferred, true);
+
+        await publish([originalHost, primaryHost, hostname]);
+        assert.match(await (await accessPage()).text(), /data-orders-published="true"/);
+        await due();
+        await dispatch();
+        assert.equal(readLink(localMail()).origin, `http://${authority}`);
+        assert.ok((await queue(local))[0].sent_at);
+    });
 });

@@ -61,7 +61,7 @@ export default function CustomerOrders({ data, context }) {
         <div className={styles.inner}>
             <h1 className={styles.title}>{data.title}</h1>
             {!loaded && <p role="status">Загружаем заказы…</p>}
-            {loaded?.status === 'unauthorized' && <p role="status">Чтобы увидеть свои заказы, откройте ссылку из письма или <a href="/auth/signin?callbackUrl=%2Fmy-orders" data-native-navigation>войдите с паролем</a>.</p>}
+            {loaded?.status === 'unauthorized' && <p role="status">Чтобы увидеть свои заказы, откройте ссылку из письма или <a className={styles.signInLink} href="/auth/signin?callbackUrl=%2Fmy-orders" data-native-navigation>войдите с паролем</a>.</p>}
             {loaded?.status === 'error' && <div>
                 <p role="alert">Не удалось загрузить заказы.</p>
                 <button className={styles.button} type="button" onClick={() => setRevision((value) => value + 1)}>Повторить</button>

@@ -9,6 +9,14 @@
     font: 400 var(--site-font-size-h2)/1.2 var(--site-font-heading);
 }
 
+.signInLink {
+    color: var(--site-color-accent);
+}
+
+.signInLink:hover {
+    color: var(--site-color-accent-hover);
+}
+
 .cards {
     display: grid;
     gap: var(--site-space-4);

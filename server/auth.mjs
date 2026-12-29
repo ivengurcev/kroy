@@ -6,10 +6,11 @@ import { logger, setRequestLogContext } from './logger.mjs';
 import { CredentialsSignin } from '@auth/core/errors';
 import { verifyAuthRedirect } from '@vyaz/core/server/auth.mjs';
 import { authenticateCustomerLink, findCustomerSession } from '../db/customerLinks.mjs';
-import { CUSTOMER_ACCESS_PATH, CUSTOMER_CALLBACK_PATH, customerAccessLink } from './authLink.mjs';
+import { CUSTOMER_ACCESS_PATH, CUSTOMER_CALLBACK_PATH, isCustomerAccessOrigin } from './authLink.mjs';
 import { createAuthRateLimiter } from './api/authRequests.mjs';
 import clientIp from './api/clientIp.mjs';
 import getCurrentSite from './api/siteContext.mjs';
+import getRequestOrigin from './api/requestOrigin.mjs';
 import { MY_ORDERS_KEY, MY_ORDERS_PATH } from '../shared/systemPages.mjs';
 import { getPublishedDynamicPage } from './api/sitePublicationState.mjs';
 
@@ -87,10 +88,11 @@ export async function hasAccess(authUser, requirements, c) {
 }
 
 async function authorizeCustomer(credentials, c) {
-    const hostname = c && getHostname(c);
-    if (!hostname || c.req.path !== CUSTOMER_CALLBACK_PATH
-        || c.req.header('Origin') !== customerAccessLink(hostname).origin
+    const origin = c && getRequestOrigin(c);
+    if (!isCustomerAccessOrigin(origin) || c.req.path !== CUSTOMER_CALLBACK_PATH
+        || c.req.header('Origin') !== origin.origin
         || credentials?.callbackUrl !== CUSTOMER_ACCESS_PATH) return null;
+    const { hostname } = origin;
     if (limitCustomerLink(`${hostname}:${clientIp(c)}`, 60)) throw new CustomerLinkResult('customer_rate_limited');
 
     let result;
@@ -117,6 +119,7 @@ export default function auth({ c, AUTH_URL, CredentialsProvider }) {
     return {
         secret,
         basePath: AUTH_URL,
+        ...(process.env.NODE_ENV === 'production' && { useSecureCookies: true }),
         session: { strategy: 'jwt' },
         providers: [
             CredentialsProvider({
@@ -136,14 +139,16 @@ export default function auth({ c, AUTH_URL, CredentialsProvider }) {
         callbacks: {
             ...(c?.req.path === CUSTOMER_CALLBACK_PATH && {
                 async redirect({ baseUrl }) {
+                    const origin = getRequestOrigin(c);
+                    if (!isCustomerAccessOrigin(origin)) return new URL(CUSTOMER_ACCESS_PATH, baseUrl).href;
                     try {
                         const site = await getCurrentSite(c);
                         const published = site && await getPublishedDynamicPage(site, MY_ORDERS_KEY);
-                        if (published?.path === MY_ORDERS_PATH) return new URL(MY_ORDERS_PATH, customerAccessLink(site.hostname)).href;
+                        if (published?.path === MY_ORDERS_PATH) return new URL(MY_ORDERS_PATH, origin).href;
                     } catch {
                         log.error('Could not resolve published customer orders page');
                     }
-                    return new URL(CUSTOMER_ACCESS_PATH, baseUrl).href;
+                    return new URL(CUSTOMER_ACCESS_PATH, origin).href;
                 },
             }),
             async jwt({ token, user }) {
@@ -164,7 +169,8 @@ export default function auth({ c, AUTH_URL, CredentialsProvider }) {
                 // Before access levels, this Auth.js instance issued only password sessions.
                 if (token.accessLevel === undefined) token.accessLevel = FULL_ACCESS;
                 if (token.accessLevel === CUSTOMER_ACCESS) {
-                    return c && await findCustomerSession(token, getHostname(c)) ? token : null;
+                    const origin = c && getRequestOrigin(c);
+                    return isCustomerAccessOrigin(origin) && await findCustomerSession(token, origin.hostname) ? token : null;
                 }
                 if (token.accessLevel !== FULL_ACCESS) return null;
                 return await findSessionUser(token, token.sessionVersion) ? token : null;

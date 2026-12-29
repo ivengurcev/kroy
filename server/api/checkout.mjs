@@ -8,6 +8,8 @@ import { apiLog } from '../apiDiagnostics.mjs';
 import { getProductForPayment, isPayableProduct } from '../../db/catalog.mjs';
 import { getSiteSessionUser } from '../auth.mjs';
 import { readAuthBody } from './authRequests.mjs';
+import { isLocalSiteHostname } from '../authLink.mjs';
+import getRequestOrigin from './requestOrigin.mjs';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
@@ -55,7 +57,9 @@ export async function postPaymentStart(c) {
         if (!customerEmail || !customerPhone) {
             return c.json({ error: 'Укажите корректные email и телефон.' }, 400, NO_STORE);
         }
-        const origin = new URL(c.req.url);
+        const origin = process.env.NODE_ENV === 'development' && isLocalSiteHostname(site.hostname)
+            ? getRequestOrigin(c) : new URL(c.req.url);
+        if (!origin) return c.json({ error: 'Некорректный адрес оформления заказа.' }, 400, NO_STORE);
         if (process.env.NODE_ENV === 'production') origin.protocol = 'https:';
         return c.json({ url: await startPayment(site.id, body.productId, origin.origin, {
             userId: user?.id, customerEmail, customerPhone,

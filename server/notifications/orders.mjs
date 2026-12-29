@@ -2,7 +2,7 @@ import { pool } from '../../db/client.mjs';
 import { EmailDeliveryError, isEmailConfigured, sendEmail } from './email.mjs';
 import { logger, withRequestLogContext } from '../logger.mjs';
 import { prepareCustomerLink } from '../../db/customerLinks.mjs';
-import { customerAccessLink } from '../authLink.mjs';
+import { customerAccessLink, isCustomerAccessOrigin, isLocalSiteHostname } from '../authLink.mjs';
 import { getPublishedDynamicPage } from '../api/sitePublicationState.mjs';
 import { MY_ORDERS_KEY, MY_ORDERS_PATH } from '../../shared/systemPages.mjs';
 import { isSeoDomain } from '../../shared/seo.mjs';
@@ -77,24 +77,25 @@ async function readCustomerOrder(client, row) {
     return order;
 }
 
-async function hasPublishedOrders(order, hostname, publicationOptions) {
-    if (!hostname || !order.hostnames.includes(hostname) || customerAccessLink(hostname).protocol !== 'https:') return false;
+async function publishedLink(order, hostname, checkoutOrigin, publicationOptions, token) {
+    if (!hostname || !order.hostnames.includes(hostname)) return null;
+    // A localhost purchase must stay on its original origin, including on retries.
+    if (isLocalSiteHostname(checkoutOrigin?.hostname) && checkoutOrigin.hostname !== hostname) return null;
+    const link = customerAccessLink(hostname, token, checkoutOrigin);
+    if (!link) return null;
     const published = await getPublishedDynamicPage({ id: order.site_id, slug: order.slug, hostname }, MY_ORDERS_KEY, publicationOptions);
-    return published?.path === MY_ORDERS_PATH;
+    return published?.path === MY_ORDERS_PATH ? link : null;
 }
 
 async function prepareDelivery(client, row, publicationOptions) {
     const order = await readCustomerOrder(client, row);
     if (!order || order.revoked_at) return null;
-    let purchaseHost;
-    try {
-        const origin = new URL(order.site_origin);
-        if (origin.protocol === 'https:') purchaseHost = origin.hostname;
-    } catch { /* An old or invalid origin cannot be used to issue a link. */ }
+    const origin = URL.parse(order.site_origin);
+    const purchaseHost = isCustomerAccessOrigin(origin) ? origin.hostname : null;
     const primaryHost = order.primary_domain || order.hostnames.find(isSeoDomain);
     const candidates = order.link_hostname ? [order.link_hostname] : [...new Set([purchaseHost, primaryHost])];
     for (const hostname of candidates) {
-        if (await hasPublishedOrders(order, hostname, publicationOptions)) {
+        if (await publishedLink(order, hostname, origin, publicationOptions)) {
             return prepareCustomerLink(client, order.site_id, order.user_id, hostname, { showLink: true, recipient: row.payload.to });
         }
     }
@@ -124,6 +125,7 @@ async function sendPending(send, publicationOptions) {
                 break;
             }
             let link;
+            let customerUrl;
             let customerOrder;
             if (row.event === 'order.customer.paid') {
                 await client.query('SAVEPOINT prepare_customer_delivery');
@@ -146,14 +148,14 @@ async function sendPending(send, publicationOptions) {
                     continue;
                 }
                 customerOrder = await readCustomerOrder(client, row);
-                let ready = false;
                 if (customerOrder && !customerOrder.revoked_at && customerOrder.link_id === link.linkId
                     && customerOrder.link_hostname === link.hostname) {
                     try {
-                        ready = await hasPublishedOrders(customerOrder, link.hostname, publicationOptions);
+                        customerUrl = await publishedLink(customerOrder, link.hostname, URL.parse(customerOrder.site_origin),
+                            publicationOptions, link.token);
                     } catch { /* File errors are retried as unavailable publication. */ }
                 }
-                if (!ready) {
+                if (!customerUrl) {
                     await deferCustomerDelivery(client, row);
                     await client.query('COMMIT');
                     continue;
@@ -163,7 +165,7 @@ async function sendPending(send, publicationOptions) {
             let accepted = false;
             try {
                 const message = link
-                    ? customerOrderEmail(customerOrder, row.payload.to, customerAccessLink(link.hostname, link.token).href)
+                    ? customerOrderEmail(customerOrder, row.payload.to, customerUrl.href)
                     : orderEmail(row.payload);
                 await send({ ...message, idempotencyKey: row.id });
                 accepted = true;

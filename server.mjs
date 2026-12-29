@@ -34,6 +34,7 @@ import { postSiteInvitationAccept, postSiteInvitationLookup } from './server/api
 import { configureCustomerAccess, getCustomerAccessPage } from './server/api/customerAccess.mjs';
 import { CUSTOMER_ACCESS_PATH } from './server/authLink.mjs';
 import getCustomerOrders from './server/api/customerOrders.mjs';
+import getSiteAuthAppearance from './server/api/siteAuthAppearance.mjs';
 
 const optionalSiteAuth = verifyAuthRedirect(false, { auth });
 
@@ -196,6 +197,7 @@ await createApp({
     api: [
         [CUSTOMER_ACCESS_PATH.slice('/api'.length), { method: 'GET' }, getCustomerAccessPage],
         ['/customer-orders', { method: 'GET' }, (c) => optionalSiteAuth(c, () => getCustomerOrders(c))],
+        ['/site/auth-appearance', { method: 'GET' }, getSiteAuthAppearance],
         ['/password-reset/request', { method: 'POST' }, postPasswordResetRequest],
         ['/password-reset', { method: 'POST' }, postPasswordReset],
         ['/site-invitations/lookup', { method: 'POST' }, postSiteInvitationLookup],

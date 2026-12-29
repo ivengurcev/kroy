@@ -16,15 +16,15 @@ import auth, { hasAccess } from '../server/auth.mjs';
 import { configureCustomerAccess, getCustomerAccessPage } from '../server/api/customerAccess.mjs';
 import { getCheckout, postPaymentStart } from '../server/api/checkout.mjs';
 import getCustomerOrders from '../server/api/customerOrders.mjs';
-import { CUSTOMER_ACCESS_PATH, CUSTOMER_CALLBACK_PATH } from '../server/authLink.mjs';
+import { CUSTOMER_ACCESS_PATH, CUSTOMER_CALLBACK_PATH, customerAccessLink } from '../server/authLink.mjs';
 import { getPaymentProvider } from '../server/payments/providers.mjs';
 
 after(() => pool.end());
 
 const SESSION_COOKIE = '__Secure-authjs.session-token';
-const sessionCookie = (response) => response.headers.getSetCookie()
+const sessionCookie = (response, name = SESSION_COOKIE) => response.headers.getSetCookie()
     .map((value) => value.split(';', 1)[0])
-    .find((value) => value.startsWith(`${SESSION_COOKIE}=`));
+    .find((value) => value.startsWith(`${name}=`));
 
 test('permanent links issue isolated Auth.js sessions and only associate eligible paid orders', async (t) => {
     if (process.env.RUN_CUSTOMER_LINK_INTEGRATION_TESTS !== '1') return t.skip('Requires an isolated customer link database');
@@ -110,21 +110,22 @@ test('permanent links issue isolated Auth.js sessions and only associate eligibl
     await attachAPI(app, { API_ROOT: '/api', hasAccess,
         api: [['/site/orders', { private: true }, () => ({ ok: true })]] });
 
-    const request = (host, path, options = {}) => app.request(`https://${host}${path}`, {
+    const request = (host, path, { scheme = 'https', ...options } = {}) => app.request(`${scheme}://${host}${path}`, {
         ...options, headers: { Host: host, ...options.headers },
     });
-    const login = async (host, path, credentials, { cookie, origin = `https://${host}`, forwardedHost } = {}) => {
-        const csrf = await request(host, '/auth/csrf');
+    const login = async (host, path, credentials, { cookie, scheme = 'https', origin = `${scheme}://${host}`, forwardedHost } = {}) => {
+        const csrf = await request(host, '/auth/csrf', { scheme });
         const { csrfToken } = await csrf.json();
         const cookies = csrf.headers.getSetCookie().map((value) => value.split(';', 1)[0]);
         if (cookie) cookies.push(cookie);
         const headers = { Origin: origin, Cookie: cookies.join('; '), 'Content-Type': 'application/x-www-form-urlencoded',
             'X-Auth-Return-Redirect': '1' };
         if (forwardedHost) headers['X-Forwarded-Host'] = forwardedHost;
-        const response = await request(host, path, { method: 'POST', headers,
+        const response = await request(host, path, { scheme, method: 'POST', headers,
             body: new URLSearchParams({ ...credentials, csrfToken, callbackUrl: CUSTOMER_ACCESS_PATH }) });
         const { url } = await response.json();
-        return { cookie: sessionCookie(response), code: new URL(url).searchParams.get('code'), headers: response.headers };
+        return { cookie: sessionCookie(response, scheme === 'http' ? 'authjs.session-token' : SESSION_COOKIE),
+            code: new URL(url).searchParams.get('code'), url, headers: response.headers };
     };
     const open = (link, host = mainHost, options) => login(host, CUSTOMER_CALLBACK_PATH, { token: link.token }, options);
     const readSession = async (cookie, host = mainHost) =>
@@ -169,6 +170,65 @@ test('permanent links issue isolated Auth.js sessions and only associate eligibl
     await assertAdmin(fullAdmin, 200);
     await assertAdmin((await open(adminLink)).cookie, 403);
     await assertAdmin((await open(await generate(root))).cookie, 403);
+
+    await t.test('HTTP is limited to development on the registered localhost hostname and keeps password access separate', async (t) => {
+        const previousMode = process.env.NODE_ENV;
+        const previousOrigin = process.env.KROY_DEV_ORIGIN;
+        t.after(() => {
+            if (previousMode === undefined) delete process.env.NODE_ENV;
+            else process.env.NODE_ENV = previousMode;
+            if (previousOrigin === undefined) delete process.env.KROY_DEV_ORIGIN;
+            else process.env.KROY_DEV_ORIGIN = previousOrigin;
+        });
+        const hostname = `local-${suffix}.localhost`;
+        const authority = `${hostname}:9147`;
+        const origin = new URL(`http://${authority}`);
+        const otherAuthority = `unknown-${suffix}.localhost:9147`;
+        await pool.query('INSERT INTO domains (hostname, site_id) VALUES ($1, $2)', [hostname, other.id]);
+        await pool.query("INSERT INTO site_memberships (site_id, user_id, role) VALUES ($1, $2, 'admin')", [other.id, admin.id]);
+        const link = await generateCustomerLink(other.id, admin.id, hostname, { showLink: true });
+
+        process.env.NODE_ENV = 'development';
+        process.env.KROY_DEV_ORIGIN = 'http://localhost:8080';
+        const url = customerAccessLink(hostname, link.token, origin);
+        assert.equal(url.origin, origin.origin);
+        assert.equal((await request(authority, url.pathname, { scheme: 'http' })).status, 200);
+        assert.equal((await open(link, authority, { scheme: 'http', origin: `http://${hostname}:8080` })).cookie, undefined);
+        assert.equal((await open(link, otherAuthority, { scheme: 'http' })).cookie, undefined);
+        assert.equal((await open(adminLink, mainHost, { scheme: 'http' })).cookie, undefined);
+
+        const local = await open(link, authority, { scheme: 'http' });
+        assert.ok(local.cookie);
+        assert.equal(local.url, new URL(CUSTOMER_ACCESS_PATH, origin).href);
+        assert.match(local.headers.getSetCookie().find((value) => value.startsWith(local.cookie)), /HttpOnly; SameSite=Lax/i);
+        assert.doesNotMatch(local.headers.getSetCookie().find((value) => value.startsWith(local.cookie)), /; Secure|; Domain=/i);
+        const asCustomer = (path) => request(authority, path, { scheme: 'http', headers: { Cookie: local.cookie } });
+        assert.equal((await (await asCustomer('/auth/session')).json()).user.accessLevel, 'customer');
+        assert.equal((await asCustomer('/api/customer-orders')).status, 200);
+        assert.equal((await asCustomer('/admin')).status, 403);
+        assert.equal((await asCustomer('/api/site/orders')).status, 403);
+
+        const { cookie: full } = await login(authority, '/auth/callback/credentials', { email: admin.email, password }, { scheme: 'http' });
+        assert.ok(full);
+        const result = await open(link, authority, { scheme: 'http', cookie: full });
+        assert.equal(result.code, 'customer_session_preserved');
+        assert.equal(result.cookie, undefined);
+        assert.equal((await request(authority, '/admin', { scheme: 'http', headers: { Cookie: full } })).status, 200);
+
+        process.env.NODE_ENV = 'production';
+        assert.equal(customerAccessLink(hostname, link.token, origin), null);
+        assert.equal((await request(authority, CUSTOMER_ACCESS_PATH, { scheme: 'http' })).status, 404);
+        for (const host of [authority, mainHost]) {
+            const attempt = await open(host === authority ? link : adminLink, host, { scheme: 'http', origin: `https://${host}` });
+            assert.equal(attempt.headers.getSetCookie().some((value) => /^(?:__Secure-)?authjs\.session-token=./.test(value)), false);
+        }
+        const secure = await open(link, authority);
+        assert.ok(secure.cookie);
+        assert.match(secure.headers.getSetCookie().find((value) => value.startsWith(secure.cookie)), /; Secure(?:;|$)/i);
+        assert.equal((await request(authority, '/api/customer-orders', {
+            scheme: 'http', headers: { Cookie: secure.cookie },
+        })).status, 401);
+    });
 
     const [{ cookie, headers }, { cookie: secondCookie }] = await Promise.all([open(buyerLink), open(buyerLink)]);
     assert.ok(cookie && secondCookie);

@@ -7,9 +7,9 @@ function getPaletteStyle(theme, palette) {
     return { ...theme[palette], colorScheme: palette };
 }
 
-export function SiteTheme({ children, tokens, theme, className, ...attributes }) {
+export function SiteTheme({ children, tokens, theme, className, enabled = true, ...attributes }) {
     const [systemPalette, setSystemPalette] = useState('light');
-    const mode = theme?.mode;
+    const mode = enabled ? theme?.mode : undefined;
     const palette = mode === 'system' ? systemPalette : mode;
 
     useEffect(() => {
@@ -23,7 +23,8 @@ export function SiteTheme({ children, tokens, theme, className, ...attributes })
     }, [mode]);
 
     const separator = theme?.separatorUrl ? { src: theme.separatorUrl, mimeType: theme.separatorMimeType } : null;
-    return <SeparatorContext.Provider value={separator}><div {...attributes} className={className ? `${styles.theme} ${className}` : styles.theme} style={tokens ?? getPaletteStyle(theme, palette)}>{children}</div></SeparatorContext.Provider>;
+    const themeClass = enabled ? [styles.theme, className].filter(Boolean).join(' ') : className;
+    return <SeparatorContext.Provider value={enabled ? separator : null}><div {...attributes} className={themeClass} style={enabled ? tokens ?? getPaletteStyle(theme, palette) : undefined}>{children}</div></SeparatorContext.Provider>;
 }
 
 export default SiteTheme;

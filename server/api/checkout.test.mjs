@@ -34,7 +34,7 @@ function fixture(t, { item = product, active = integration, sys = 'PRIVATE_PLATF
             return { rows: [{ id: productId, token: 'a'.repeat(64) }] };
         }
         if (sql.includes('INSERT INTO order_items') || sql.includes('INSERT INTO payments')) return {};
-        if (sql.includes('FROM sites s')) return { rows: [{ id: values[0] === 'a.localhost' ? 'site-a' : 'site-b' }] };
+        if (sql.includes('FROM sites s')) return { rows: [{ id: values[0] === 'a.localhost' ? 'site-a' : 'site-b', hostname: values[0] }] };
         if (sql.includes('FROM products')) {
             assert.match(sql, /WHERE site_id = \$1 AND id = \$2 AND status = 'published'/);
             return { rows: item && item.site_id === values[0] && item.id === values[1] && item.status === 'published' ? [item] : [] };
@@ -75,6 +75,24 @@ test('pays a published current-site position, saves supplied contacts and prefil
         assert.equal(response.headers['Cache-Control'], 'no-store');
         assert.doesNotMatch(JSON.stringify(response), /PRIVATE_|signature/);
     }
+});
+
+test('stores the browser origin of a localhost checkout behind the development proxy', async (t) => {
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'development';
+    t.after(() => {
+        if (previous === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = previous;
+    });
+    const origin = 'http://a.localhost:9147';
+    fixture(t, { onOrder: (values) => assert.equal(values[4], origin) });
+    t.mock.method(globalThis, 'fetch', async (_url, options) => {
+        assert.equal(new URLSearchParams(options.body).get('urlSuccess'), `${origin}/?oysite_order=${'a'.repeat(64)}`);
+        return new Response('https://payform.ru/valid/');
+    });
+    const c = context(requestBody, 'a.localhost:9147');
+    c.req.raw.headers.set('X-Forwarded-Proto', 'http');
+    assert.equal((await postPaymentStart(c)).status, 200);
 });
 
 test('refuses unavailable configurations without active provider or secret', async (t) => {

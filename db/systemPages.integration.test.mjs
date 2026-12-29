@@ -58,7 +58,8 @@ test('provisions and protects a single dynamic page and builds an exact publishe
     assert.equal((await systemPage()).id, system.id);
 
     const context = (id, body) => ({
-        req: { header: () => hostname, param: () => id, json: async () => body },
+        req: { url: `https://${hostname}`, header: (name) => name === 'Host' ? hostname : undefined,
+            param: () => id, json: async () => body },
         json: (value, status = 200) => ({ value, status }),
         html: (value, status = 200) => ({ value, status }),
     });
