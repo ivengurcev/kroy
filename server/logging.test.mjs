@@ -6,6 +6,7 @@ import { attachAPI } from '@vyaz/core/server/api.mjs';
 import { pool } from '../db/client.mjs';
 import { withApiDiagnostics } from './apiDiagnostics.mjs';
 import { configureHttpLogging } from './httpLogging.mjs';
+import { configureHealth } from './health.mjs';
 import { createLogger, logger, setRequestLogContext, withRequestLogContext } from './logger.mjs';
 import { EmailDeliveryError } from './notifications/email.mjs';
 import { dispatchOrderNotifications, setOrderNotificationTransport } from './notifications/orders.mjs';
@@ -133,6 +134,31 @@ test('Hono logs route templates and isolates request context, including across a
     const apiFailure = await app.request('/api/failure');
     assert.equal(apiFailure.status, 500);
     assert.deepEqual(await apiFailure.json(), { error: 'Internal server error' });
+});
+
+test('health responds without site middleware, skips success logs and logs failures', async (t) => {
+    const { log, stdout, stderr } = capture();
+    const app = new Hono();
+    let fail = false;
+    configureHttpLogging(app, log);
+    app.use('/health', async (c, next) => {
+        if (fail) throw new Error('Health check failed');
+        await next();
+    });
+    configureHealth(app);
+    const downstream = t.mock.fn(() => new Response(null, { status: 401 }));
+    app.use('*', downstream);
+
+    const response = await app.request('http://unknown.example.test/health');
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), 'OK');
+    assert.equal(downstream.mock.callCount(), 0);
+    assert.equal(stdout.length, 0);
+    assert.equal(stderr.length, 0);
+
+    fail = true;
+    assert.equal((await app.request('/health')).status, 500);
+    assert.match(stderr.join(''), /Health check failed/);
 });
 
 test('PF2 logs sanitized provider rejections with request, site, and operation context', async (t) => {

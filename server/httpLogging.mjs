@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { logger, withRequestLogContext } from './logger.mjs';
+import { HEALTH_PATH } from './health.mjs';
 
 const httpLog = logger.child({ module: 'http' });
 
@@ -18,6 +19,7 @@ export function configureHttpLogging(app, log = httpLog) {
             await next();
             if (!outgoing?.headersSent) c.header('X-Request-ID', requestId);
             const { status } = c.res;
+            if (route === HEALTH_PATH && (method === 'GET' || method === 'HEAD') && c.res.ok) return;
             const level = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
             log[level]({ status, durationMs: Math.round(performance.now() - startedAt) }, 'HTTP request completed');
         });

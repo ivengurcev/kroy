@@ -1,5 +1,6 @@
 import { withApiDiagnostics } from './server/apiDiagnostics.mjs';
 import { configureHttpLogging } from './server/httpLogging.mjs';
+import { configureHealth } from './server/health.mjs';
 import { logger } from './server/logger.mjs';
 import createApp from '@vyaz/core/createApp.mjs';
 import { verifyAuthRedirect } from '@vyaz/core/server/auth.mjs';
@@ -39,6 +40,7 @@ const optionalSiteAuth = verifyAuthRedirect(false, { auth });
 await createApp({
     configureApp(app) {
         configureHttpLogging(app);
+        configureHealth(app);
         configureCustomerAccess(app);
     },
     logger: logger.child({ module: 'vyaz' }),
