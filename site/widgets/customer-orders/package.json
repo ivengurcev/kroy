@@ -1,0 +1,4 @@
+{
+  "name": "@kroy/customer-orders",
+  "main": "./CustomerOrders.jsx"
+}

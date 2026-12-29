@@ -24,8 +24,8 @@ export default async function generateSiteParts(pages, siteSlug, { layouts = [],
     validateDefaultWidgets(discoveredParts, discoveredWidgets);
     const partCatalog = Object.fromEntries(availableParts);
     const widgetCatalog = Object.fromEntries(availableWidgets);
-    for (const { content, isLegalDocument, path } of documents) {
-        const [error] = validateDocumentContent(content, partCatalog, widgetCatalog, { allowMissingParts: true, isLegalDocument });
+    for (const { content, isLegalDocument, systemKey, path } of documents) {
+        const [error] = validateDocumentContent(content, partCatalog, widgetCatalog, { allowMissingParts: !systemKey, isLegalDocument, systemKey });
         if (error) {
             throw new Error(`Некорректный content сайта ${siteSlug}${path ?? ''}: ${error.message}`);
         }

@@ -6,6 +6,7 @@ import Icon from '../ui/Icon.jsx';
 import { blockIcon } from './blockIcons.mjs';
 import theme from '../styles/AdminTheme.module.css';
 import styles from './PartPicker.module.css';
+import { CUSTOMER_ORDERS_PART } from '../../shared/systemPages.mjs';
 
 function fallbackTitle(identifier) {
     return identifier.split('/').at(-1).replaceAll('-', ' ');
@@ -28,6 +29,7 @@ export default function PartPicker({ anchor, metadata, onClose, onSelect }) {
         const normalizedQuery = query.trim().toLocaleLowerCase();
 
         return Object.entries(metadata)
+            .filter(([identifier]) => identifier !== CUSTOMER_ORDERS_PART)
             .map(([identifier, partMetadata]) => partDetails(identifier, partMetadata))
             .filter(({ identifier, title, category }) => {
                 return !normalizedQuery

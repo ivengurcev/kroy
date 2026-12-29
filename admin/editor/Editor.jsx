@@ -16,6 +16,7 @@ import { toEditorPage } from './pageDetails.mjs';
 import { loadMaterialPreview, shouldLoadMaterialPreview } from './materialPreview.mjs';
 import { apiRequest, readApiError } from './apiRequest.mjs';
 import { FOOTER_PART } from '../../shared/pageTemplates.mjs';
+import { CUSTOMER_ORDERS_PART } from '../../shared/systemPages.mjs';
 import { footerBlock, prepareSiteFooter } from '../../shared/footerSettings.mjs';
 import { firstDocumentBlock, LEGAL_DOCUMENT_PART } from '../../shared/legalDocuments.mjs';
 import { toLexicalDocument } from '../ui/richTextState.mjs';
@@ -374,7 +375,7 @@ export default function Editor() {
 
     function removePart(id) {
         if ((isLegalDocument && firstDocumentBlock(content)?.id === id)
-            || !content.some((item) => !item.slot && item.id === id)) return;
+            || !content.some((item) => !item.slot && item.id === id && item.part !== CUSTOMER_ORDERS_PART)) return;
 
         const nextContent = content.filter((item) => item.id !== id);
 

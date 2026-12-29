@@ -43,6 +43,7 @@ export default function PageList({ pages, showDeleted = false, busyPageId = null
                         <span className={styles.name}>{page.title}</span>
                         <small className={styles.path}>{page.path}</small>
                         {isHome && <small className={styles.badge}>Главная</small>}
+                        {page.systemKey && <small className={styles.badge}>Системная</small>}
                         {deleted && <small className={styles.badge}>Удалена</small>}
                     </span>}
                     href={deleted ? undefined : isHome ? '/admin' : `/admin/pages/${page.id}`}
@@ -55,7 +56,7 @@ export default function PageList({ pages, showDeleted = false, busyPageId = null
                         {deleted ? <Button variant="listIcon" aria-label={`Восстановить страницу «${page.title}»`} title="Восстановить" disabled={busyPageId !== null} onClick={() => onRestore(page.id)}><Icon name="restore" size={16} /></Button> : <>
                             {page.type === 'list' && <Button variant="listIcon" title={page.detailTemplateId ? 'Открыть детальный шаблон' : 'Создать детальный шаблон'} aria-label={`Детальный шаблон «${page.title}»`} disabled={busyPageId !== null} onClick={() => onCreateDetailTemplate(page)}><Icon name="pages" size={16} /></Button>}
                             <a href={`/admin/pages/${page.id}/settings`} aria-label={`Настройки страницы «${page.title}»`} title="Настройки страницы"><Icon name="edit" size={16} /></a>
-                            {!isHome && <Button variant="listIcon" title="Удалить" aria-label={`Удалить страницу «${page.title}»`} disabled={busyPageId !== null} onClick={() => onDelete(page)}><Icon name="delete" size={16} /></Button>}
+                            {!isHome && !page.systemKey && <Button variant="listIcon" title="Удалить" aria-label={`Удалить страницу «${page.title}»`} disabled={busyPageId !== null} onClick={() => onDelete(page)}><Icon name="delete" size={16} /></Button>}
                         </>}
                     </>}>
                     {(redirectsOpen && redirects.length > 0 || hasChildren && expanded) && <TreeChildren><Tree>

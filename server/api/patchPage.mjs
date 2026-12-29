@@ -87,7 +87,7 @@ export default async function patchPage(c) {
     setRequestLogContext({ siteId });
     const { rows: pages } = await client.query(
       `SELECT id, site_id, path, title, content, seo, appearance, page_type, data_source, material_section_id,
-              detail_parent_id, route_param, is_legal_document, xmin::text AS "legalVersion"
+              detail_parent_id, route_param, is_legal_document, system_key, xmin::text AS "legalVersion"
        FROM pages
        WHERE id = $1 AND site_id = $2 AND deleted_at IS NULL
        FOR UPDATE`,
@@ -99,6 +99,11 @@ export default async function patchPage(c) {
       return c.json({ error: "Page not found" }, 404);
     }
     const documentContent = repairDocumentBlocks(page.content);
+    if (page.system_key && ((hasPath && body.path !== page.path) || hasLegalFlag)) {
+      await client.query('ROLLBACK');
+      return c.json({ error: 'Назначение и путь системной страницы изменить нельзя.',
+        fields: { path: 'Путь системной страницы изменить нельзя.' } }, 409);
+    }
 
     const nextLegal = hasLegalFlag ? body.isLegalDocument : page.is_legal_document;
     if ((page.is_legal_document || hasLegalFlag || keys.includes('expectedLegalVersion'))
@@ -266,7 +271,7 @@ export default async function patchPage(c) {
          RETURNING id, site_id, path, title, content, seo, appearance, page_type AS type,
                  data_source AS "dataSource", material_section_id AS "materialSectionId",
                  detail_parent_id AS "detailParentId", route_param AS "routeParam",
-                 is_legal_document AS "isLegalDocument", xmin::text AS "legalVersion"`,
+                  is_legal_document AS "isLegalDocument", system_key AS "systemKey", xmin::text AS "legalVersion"`,
       [pageId, nextTitle, nextPath, page.page_type === "detail" ? nextRouteParam : null,
         page.page_type === "list" ? nextDataSource : null,
         page.page_type === "list" ? nextMaterialSectionId : null,

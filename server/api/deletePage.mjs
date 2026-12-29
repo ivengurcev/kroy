@@ -24,7 +24,7 @@ export default async function deletePage(c) {
        WHERE d.hostname = $1 FOR UPDATE OF s`, [hostname]);
     if (site) setRequestLogContext({ siteId: site.id });
     const { rows } = await client.query(
-      `SELECT p.id, p.path, p.page_type,
+      `SELECT p.id, p.path, p.page_type, p.system_key,
               EXISTS (SELECT 1 FROM pages child WHERE child.detail_parent_id = p.id
                       AND child.page_type = 'detail' AND child.deleted_at IS NULL) AS has_template
        FROM pages p JOIN domains d ON d.site_id = p.site_id
@@ -32,6 +32,7 @@ export default async function deletePage(c) {
        FOR UPDATE OF p`, [pageId, hostname]);
     const page = rows[0];
     if (!page) { await client.query("ROLLBACK"); return c.json({ error: "Page not found" }, 404); }
+    if (page.system_key) { await client.query("ROLLBACK"); return c.json({ error: 'Системную страницу нельзя удалить.' }, 409); }
     if (page.path === '/') { await client.query("ROLLBACK"); return c.json({ error: "Main page cannot be deleted" }, 409); }
     if (page.page_type === 'list' && page.has_template) { await client.query("ROLLBACK"); return c.json({ error: "Delete the detail template first" }, 409); }
     await client.query("UPDATE pages SET deleted_at = NOW() WHERE id = $1", [pageId]);

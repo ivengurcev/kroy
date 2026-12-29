@@ -36,12 +36,13 @@ export default function SeoFields({ value, onChange, siteData, page }) {
             </label>
             <Switch name="indexable" label="Разрешить индексацию" checked={value.indexable !== false} onChange={(event) => update('indexable', event.target.checked)} />
         </> : <label className={styles.field}><span>Индексация</span>
-            <Select name={fieldName('indexing')} value={value.indexing ?? 'inherit'} onChange={(event) => update('indexing', event.target.value)}>
+            <Select name={fieldName('indexing')} value={page?.systemKey ? 'deny' : value.indexing ?? 'inherit'}
+                disabled={Boolean(page?.systemKey)} onChange={(event) => update('indexing', event.target.value)}>
                 <option value="inherit">Наследовать ({siteData?.seo?.indexable === false ? 'запрещена' : 'разрешена'})</option>
                 <option value="allow">Разрешить</option>
                 <option value="deny">Запретить</option>
             </Select>
-            <small>Запрет индексации всего сайта имеет приоритет.</small>
+            <small>{page?.systemKey ? 'Системная страница не индексируется.' : 'Запрет индексации всего сайта имеет приоритет.'}</small>
         </label>}
         {!isSite && <small>Пустые поля наследуют настройки сайта при каждой публикации.</small>}
         {isSite && <small>Изменения вступят в силу после публикации. При запрете индексации страницы получают noindex; обход остаётся доступным, чтобы поисковик прочитал эту директиву.</small>}

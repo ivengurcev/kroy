@@ -91,6 +91,7 @@ export default function SiteApp({
     siteName = footer?.siteName,
     catalog,
     reviews,
+    preview = false,
 }) {
     const [currentPath, setCurrentPath] = useState(path);
     const [menuHash, setMenuHash] = useState('');
@@ -198,7 +199,8 @@ export default function SiteApp({
     );
     const pageMenu = { anchors, path: currentPath, hash: menuHash, pageHref: urlForPath };
     const sources = { parts, widgets, contacts, catalog, reviews, materials: page?.materials,
-        materialSectionId: page?.materialSectionId, context: { params: {}, siteName, ...page?.context, pageMenu }, record: page?.record };
+        materialSectionId: page?.materialSectionId, context: { params: {}, siteName, ...page?.context, pageMenu,
+            preview, dynamic: page?.renderMode === 'dynamic' }, record: page?.record };
     const groups = [
         { name: 'before', content: template?.before, theme, tokens },
         { name: 'page', content: page?.content, theme: page?.theme ? { ...theme, ...page.theme } : theme, tokens: page?.theme ? undefined : tokens },

@@ -33,6 +33,9 @@ export async function savePaymentIntegration(siteId, provider, settings, validat
              RETURNING provider, settings, is_active`,
             [siteId, provider, JSON.stringify(nextSettings)],
         );
+        if (provider === 'prodamus' && nextSettings.payformDomain && nextSettings.secretKey) {
+            await client.query('SELECT ensure_my_orders_page($1)', [siteId]);
+        }
         await client.query('COMMIT');
         return mapIntegration(saved);
     } catch (error) {
@@ -56,6 +59,7 @@ export async function setPaymentIntegrationActive(siteId, provider, isActive, va
             if (!current) throw new PaymentSettingsError('Сначала сохраните настройки платёжной системы.');
             const settings = validateSettings(mapIntegration({ ...current, provider }).settings);
             if (!settings.secretKey) throw new PaymentSettingsError('Сначала сохраните секретный ключ.');
+            if (provider === 'prodamus') await client.query('SELECT ensure_my_orders_page($1)', [siteId]);
             await client.query(
                 'UPDATE site_payment_integrations SET is_active = FALSE WHERE site_id = $1 AND provider <> $2 AND is_active',
                 [siteId, provider],

@@ -194,7 +194,8 @@ try {
         const pagesResult = await client.query(
             `SELECT id, site_id, path, title, content, seo, appearance, is_legal_document AS "isLegalDocument",
                     page_type AS type, route_param, data_source AS "dataSource", material_section_id AS "materialSectionId",
-                    template_mode AS "templateMode", template_id AS "templateId"
+                    template_mode AS "templateMode", template_id AS "templateId",
+                    render_mode AS "renderMode", system_key AS "systemKey"
              FROM pages
              WHERE site_id = $1
                AND deleted_at IS NULL
@@ -316,7 +317,7 @@ try {
     const siteAppearance = { themeId: site.theme_id, themeMode: site.theme_mode, overrides: site.theme_overrides };
     const renderPages = attachMaterialLists([...pages, ...materialPages], materialsBySection, detailTemplates)
         .map(({ appearance = {}, ...page }) => ({
-            ...page, meta: resolvePageMeta(site, page, page.record, seoContext),
+            ...page, meta: resolvePageMeta(site, page.systemKey ? { ...page, seo: { ...page.seo, indexing: 'deny' } } : page, page.record, seoContext),
             ...(Object.keys(appearance).length ? { theme: getPageTheme(siteAppearance, appearance) } : {}),
         }));
     const projected = projectPageLayouts(renderPages, site.default_template_id, pageTemplates, pages);
@@ -399,6 +400,11 @@ try {
     );
 
     await renderSite(site, projected.pages, temporaryDirectory, ASSET_BASE);
+    await writeFile(join(temporaryDirectory, 'dynamic-pages.json'), JSON.stringify({
+        siteId: site.id, hostnames: site.domains,
+        pages: renderPages.filter(({ renderMode }) => renderMode === 'dynamic')
+            .map(({ id, path, systemKey }) => ({ id, path, systemKey })),
+    }));
     await writeFile(join(temporaryDirectory, 'robots.txt'), createRobots(seoContext.origin));
     await writeFile(join(temporaryDirectory, 'sitemap.xml'), createSitemap(renderPages, seoContext));
     await writeFile(join(temporaryDirectory, 'source-fingerprint.json'), JSON.stringify({ fingerprint: sourceFingerprint }));

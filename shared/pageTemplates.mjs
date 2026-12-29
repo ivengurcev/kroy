@@ -2,6 +2,7 @@ import { isPlainObject, validateContent } from './pageContent.mjs';
 import { LEGAL_CONTENT_ERROR, LEGAL_DOCUMENT_PART, isDocumentText } from './legalDocuments.mjs';
 import { HEADER_MINIMAL_WIDGET, isPageMenuAnchor, MENU_PART, menuPages, PAGE_MENU_ANCHOR, projectMenu, projectMenuItems, validMenuItems } from './pageMenu.mjs';
 import { migrateHeroBlock } from './heroBlock.mjs';
+import { CUSTOMER_ORDERS_PART, MY_ORDERS_KEY } from './systemPages.mjs';
 
 export const FOOTER_PART = '@kroy/footer';
 
@@ -74,6 +75,7 @@ export function projectPageLayouts(pages, defaultId, templates, linkPages) {
 export function validateDocumentContent(content, parts, widgets, options) {
     const errors = validateContent(content, parts, widgets, options);
     if (!Array.isArray(content)) return errors;
+    if (!options?.deferSystemPartCheck) errors.push(...validateSystemPageContent(content, options?.systemKey));
 
     if (options?.isLegalDocument && !content.some((block) => block?.part === LEGAL_DOCUMENT_PART)) {
         errors.push({ path: 'content', code: 'invalid_legal_document', message: LEGAL_CONTENT_ERROR });
@@ -106,6 +108,16 @@ export function validateDocumentContent(content, parts, widgets, options) {
         }
     }
     return errors;
+}
+
+export function validateSystemPageContent(content, systemKey) {
+    const ordersParts = content.filter((block) => block?.part === CUSTOMER_ORDERS_PART).length;
+    const myOrders = systemKey === MY_ORDERS_KEY;
+    return ordersParts === Number(myOrders) ? [] : [{
+        path: 'content', code: 'system_part', message: myOrders
+            ? 'На странице «Мои заказы» должен быть ровно один блок заказов.'
+            : 'Блок заказов доступен только на системной странице «Мои заказы».',
+    }];
 }
 
 export function validateTemplateContent({ content, slotIndex }, parts, widgets, options) {

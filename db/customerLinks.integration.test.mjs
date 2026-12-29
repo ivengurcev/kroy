@@ -15,6 +15,7 @@ import { savePaymentIntegration, setPaymentIntegrationActive } from './sitePayme
 import auth, { hasAccess } from '../server/auth.mjs';
 import { configureCustomerAccess, getCustomerAccessPage } from '../server/api/customerAccess.mjs';
 import { getCheckout, postPaymentStart } from '../server/api/checkout.mjs';
+import getCustomerOrders from '../server/api/customerOrders.mjs';
 import { CUSTOMER_ACCESS_PATH, CUSTOMER_CALLBACK_PATH } from '../server/authLink.mjs';
 import { getPaymentProvider } from '../server/payments/providers.mjs';
 
@@ -33,6 +34,7 @@ test('permanent links issue isolated Auth.js sessions and only associate eligibl
     const siteIds = [];
     t.after(async () => {
         await pool.query('DELETE FROM site_memberships WHERE site_id = ANY($1::uuid[])', [siteIds]);
+        await pool.query('DELETE FROM pages WHERE site_id = ANY($1::uuid[])', [siteIds]);
         await pool.query('DELETE FROM domains WHERE site_id = ANY($1::uuid[])', [siteIds]);
         await pool.query('DELETE FROM sites WHERE id = ANY($1::uuid[])', [siteIds]);
         await pool.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [userIds]);
@@ -101,6 +103,7 @@ test('permanent links issue isolated Auth.js sessions and only associate eligibl
     const optionalAuth = verifyAuthRedirect(false, { auth });
     app.get('/api/payments/checkout', (c) => optionalAuth(c, () => getCheckout(c)));
     app.post('/api/payments/start', (c) => optionalAuth(c, () => postPaymentStart(c)));
+    app.get('/api/customer-orders', (c) => optionalAuth(c, () => getCustomerOrders(c)));
     await attachRouter(app, { auth, hasAccess, AUTH_SIGNIN: '/auth/signin',
         routes: [{ path: '/admin', isPrivate: true, disableSSR: true }] });
     app.get('/admin', (c) => c.text('admin'));
@@ -139,6 +142,9 @@ test('permanent links issue isolated Auth.js sessions and only associate eligibl
     assert.match(html, /history\.replaceState/);
     assert.equal(html.includes(buyerLink.token), false);
     assert.equal((await request('unknown.example.test', CUSTOMER_ACCESS_PATH)).status, 404);
+    const unauthorizedOrders = await request(mainHost, '/api/customer-orders');
+    assert.equal(unauthorizedOrders.status, 401);
+    assert.equal(unauthorizedOrders.headers.get('Cache-Control'), 'no-store');
     const tooLarge = await request(mainHost, CUSTOMER_CALLBACK_PATH, { method: 'POST', body: 'x'.repeat(2049) });
     assert.equal(tooLarge.status, 413);
     assert.equal((await open(buyerLink, mainHost, { origin: `https://${otherHost}` })).cookie, undefined);
@@ -182,6 +188,20 @@ test('permanent links issue isolated Auth.js sessions and only associate eligibl
     for (const order of [pending, mismatched, otherSite]) assert.deepEqual(await ownership(order), { owner: null, candidate: buyer.id });
     assert.deepEqual(await ownership(historical), { owner: null, candidate: null });
     assert.deepEqual(await ownership(assigned), { owner: admin.id, candidate: buyer.id });
+    await pool.query(`INSERT INTO order_items (order_id, type, name, unit_price, quantity)
+        VALUES ($1, 'goods', 'Покупка', 499, 1)`, [eligible]);
+    const ownOrders = await request(mainHost, '/api/customer-orders?email=other@example.test', { headers: { Cookie: cookie } });
+    assert.equal(ownOrders.headers.get('Cache-Control'), 'no-store');
+    const { orders } = await ownOrders.json();
+    assert.deepEqual(orders.map((order) => Object.keys(order).sort()),
+        [['currency', 'fulfillmentStatus', 'isTest', 'items', 'orderNumber', 'total']]);
+    assert.deepEqual(orders[0].items, [{ name: 'Покупка', unitPrice: '499.00', quantity: 1 }]);
+    assert.equal((await request(aliasHost, '/api/customer-orders', { headers: { Cookie: cookie } })).status, 401);
+    assert.equal((await request(otherHost, '/api/customer-orders', { headers: { Cookie: cookie } })).status, 401);
+    const adminOrders = await (await request(mainHost, '/api/customer-orders', { headers: { Cookie: fullAdmin } })).json();
+    assert.equal(adminOrders.orders.length, 2);
+    const otherAdminOrders = await (await request(otherHost, '/api/customer-orders', { headers: { Cookie: fullAdmin } })).json();
+    assert.deepEqual(otherAdminOrders.orders, []);
 
     const { rows: [product] } = await pool.query(`INSERT INTO products (site_id, name, price, type)
         VALUES ($1, 'Товар', 499, 'goods') RETURNING id`, [original.id]);
@@ -221,6 +241,7 @@ test('permanent links issue isolated Auth.js sessions and only associate eligibl
 
     await pool.query('UPDATE domains SET site_id = $2 WHERE hostname = $1', [mainHost, other.id]);
     assert.equal(await readSession(refreshed), null);
+    assert.equal((await request(mainHost, '/api/customer-orders', { headers: { Cookie: refreshed } })).status, 401);
     assert.equal((await open(buyerLink)).cookie, undefined);
     await pool.query('UPDATE domains SET site_id = $2 WHERE hostname = $1', [mainHost, original.id]);
     assert.ok((await readSession(refreshed)).user);

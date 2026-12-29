@@ -64,6 +64,7 @@ export default function PageDetailsForm({
     const pathInputRef = useRef(null);
     const titleInputRef = useRef(null);
     const isMainPage = !isNew && page.path === '/';
+    const isSystemPage = Boolean(page.systemKey);
     const isDetail = page.type === 'detail';
     const detailsChanged = (isNew && Boolean(title || path || type !== 'standard')) || title !== page.title || (isDetail ? routeParam !== (page.routeParam || 'slug') : path !== page.path)
         || (page.type === 'list' && (dataSource !== (page.dataSource || 'materials') || materialSectionId !== (page.materialSectionId || '')))
@@ -71,7 +72,7 @@ export default function PageDetailsForm({
         || JSON.stringify(appearance) !== JSON.stringify(page.appearance ?? {});
     const layoutList = pageContentSettings?.layoutList;
     const templateChanged = Boolean(layoutList) && template !== pageContentSettings.template;
-    const legalFlagChanged = Boolean(pageContentSettings) && type === 'standard'
+    const legalFlagChanged = Boolean(pageContentSettings) && type === 'standard' && !isSystemPage
         && isLegalDocument !== pageContentSettings.isLegalDocument;
     const isDirty = detailsChanged || templateChanged || legalFlagChanged;
     const isSubmitting = status === 'submitting';
@@ -222,7 +223,7 @@ export default function PageDetailsForm({
             <label className={joinClasses(styles.field, compactStyles.field, compactStyles.compact)}>
                 <span>Тип страницы</span>
                 <Select name="type" value={type} disabled={!isNew || isSubmitting} onChange={(event) => setType(event.target.value)}>
-                    <option value="standard">{page.isLegalDocument ? 'Правовой документ' : 'Обычная'}</option>
+                    <option value="standard">{isSystemPage ? 'Системная' : page.isLegalDocument ? 'Правовой документ' : 'Обычная'}</option>
                     <option value="list">Список</option>
                     <option value="detail" disabled>Детальный шаблон</option>
                 </Select>
@@ -252,7 +253,7 @@ export default function PageDetailsForm({
                     required
                     ref={pathInputRef}
                     value={isDetail ? routeParam : isNew ? generatedPath : path}
-                    disabled={isMainPage || isSubmitting}
+                    disabled={isMainPage || isSystemPage || isSubmitting}
                     onChange={(event) => isDetail ? setRouteParam(event.target.value) : isNew ? changeSlug(event.target.value) : setPath(event.target.value)}
                 />
             </label>
@@ -275,7 +276,7 @@ export default function PageDetailsForm({
                     <option value="none">Без шаблона</option>
                 </Select>
             </label>}
-            {pageContentSettings && type === 'standard' && <Switch label="Правовой документ" checked={isLegalDocument}
+            {pageContentSettings && type === 'standard' && !isSystemPage && <Switch label="Правовой документ" checked={isLegalDocument}
                 onChange={(event) => setIsLegalDocument(event.target.checked)} />}
             {(templateChanged || legalFlagChanged) && <small>Чтобы записать эти изменения, сохраните страницу в редакторе.</small>}
             </div>

@@ -32,8 +32,9 @@ import { postPasswordReset, postPasswordResetRequest } from './server/api/passwo
 import { postSiteInvitationAccept, postSiteInvitationLookup } from './server/api/siteInvitations.mjs';
 import { configureCustomerAccess, getCustomerAccessPage } from './server/api/customerAccess.mjs';
 import { CUSTOMER_ACCESS_PATH } from './server/authLink.mjs';
+import getCustomerOrders from './server/api/customerOrders.mjs';
 
-const optionalCheckoutAuth = verifyAuthRedirect(false, { auth });
+const optionalSiteAuth = verifyAuthRedirect(false, { auth });
 
 await createApp({
     configureApp(app) {
@@ -192,6 +193,7 @@ await createApp({
     ],
     api: [
         [CUSTOMER_ACCESS_PATH.slice('/api'.length), { method: 'GET' }, getCustomerAccessPage],
+        ['/customer-orders', { method: 'GET' }, (c) => optionalSiteAuth(c, () => getCustomerOrders(c))],
         ['/password-reset/request', { method: 'POST' }, postPasswordResetRequest],
         ['/password-reset', { method: 'POST' }, postPasswordReset],
         ['/site-invitations/lookup', { method: 'POST' }, postSiteInvitationLookup],
@@ -212,12 +214,12 @@ await createApp({
         [
             '/payments/checkout',
             { method: 'GET' },
-            (c) => optionalCheckoutAuth(c, () => getCheckout(c)),
+            (c) => optionalSiteAuth(c, () => getCheckout(c)),
         ],
         [
             '/payments/start',
             { method: 'POST' },
-            (c) => optionalCheckoutAuth(c, () => postPaymentStart(c)),
+            (c) => optionalSiteAuth(c, () => postPaymentStart(c)),
         ],
         [
             '/reviews',

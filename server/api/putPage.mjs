@@ -6,7 +6,7 @@ import { pool } from "../../db/client.mjs";
 import getHostname from "./getHostname.mjs";
 import isUuid from "./isUuid.mjs";
 import { isPlainObject } from "../../shared/pageContent.mjs";
-import { validateDocumentContent } from "../../shared/pageTemplates.mjs";
+import { validateDocumentContent, validateSystemPageContent } from "../../shared/pageTemplates.mjs";
 import { putPageLayout } from "./pageTemplates.mjs";
 import { repairDocumentBlocks } from '../../shared/lexicalEditor.mjs';
 
@@ -40,7 +40,7 @@ export default async function putPage(c) {
   }
 
   const details = isPlainObject(body)
-    ? validateDocumentContent(body.content, partCatalog, widgetCatalog)
+    ? validateDocumentContent(body.content, partCatalog, widgetCatalog, { deferSystemPartCheck: true })
     : [{ path: "content", code: "invalid_format", message: "Тело запроса должно быть объектом." }];
   if (details.length) {
     return c.json({ error: "Invalid content", details }, 400);
@@ -55,7 +55,7 @@ export default async function putPage(c) {
     client = await pool.connect();
     await client.query('BEGIN');
     const { rows: [page] } = await client.query(
-      `SELECT p.site_id, p.page_type, p.data_source, p.is_legal_document
+      `SELECT p.site_id, p.page_type, p.data_source, p.is_legal_document, p.system_key
        FROM pages p
        JOIN domains d ON d.site_id = p.site_id
        WHERE p.id = $1 AND p.deleted_at IS NULL AND d.hostname = $2
@@ -70,6 +70,11 @@ export default async function putPage(c) {
     if (page.is_legal_document) {
       await client.query('ROLLBACK');
       return c.json({ error: 'Загрузите актуальную версию документа.', code: 'legal_document_conflict' }, 409);
+    }
+    const contentErrors = validateSystemPageContent(body.content, page.system_key);
+    if (contentErrors.length) {
+      await client.query('ROLLBACK');
+      return c.json({ error: 'Invalid content', details: contentErrors }, 400);
     }
 
     for (const [index, block] of body.content.entries()) {

@@ -3,6 +3,8 @@ import { bodyLimit } from 'hono/body-limit';
 import { CUSTOMER_ACCESS_PATH, CUSTOMER_CALLBACK_PATH } from '../authLink.mjs';
 import getCurrentSite from './siteContext.mjs';
 import { noStore } from './authRequests.mjs';
+import { MY_ORDERS_KEY, MY_ORDERS_PATH } from '../../shared/systemPages.mjs';
+import { getPublishedDynamicPage } from './sitePublicationState.mjs';
 
 const script = `async function openCustomerAccess() {
     const message = document.getElementById('customer-access-status');
@@ -24,7 +26,12 @@ const script = `async function openCustomerAccess() {
         if (!response.ok || typeof url !== 'string') throw new Error();
         const result = new URL(url, location.origin);
         const code = result.searchParams.get('code');
-        if (result.pathname === ${JSON.stringify(CUSTOMER_ACCESS_PATH)} || code === 'customer_session_preserved') {
+        if (result.pathname === ${JSON.stringify(MY_ORDERS_PATH)}
+            || result.pathname === ${JSON.stringify(CUSTOMER_ACCESS_PATH)} || code === 'customer_session_preserved') {
+            if (result.pathname === ${JSON.stringify(MY_ORDERS_PATH)} || document.body.dataset.ordersPublished === 'true') {
+                location.replace(${JSON.stringify(MY_ORDERS_PATH)});
+                return;
+            }
             message.textContent = 'Доступ покупателя открыт.';
         } else if (code === 'customer_session_conflict') {
             message.textContent = 'Уже открыт другой аккаунт. Откройте ссылку в отдельном браузере или после выхода из текущего аккаунта.';
@@ -55,11 +62,13 @@ export function configureCustomerAccess(app) {
     }, bodyLimit({ maxSize: 2048 }));
 }
 
-export async function getCustomerAccessPage(c) {
-    if (!await getCurrentSite(c)) return c.text('Сайт не найден.', 404, headers);
+export async function getCustomerAccessPage(c, publicationOptions) {
+    const site = await getCurrentSite(c);
+    if (!site) return c.text('Сайт не найден.', 404, headers);
+    const published = await getPublishedDynamicPage(site, MY_ORDERS_KEY, publicationOptions);
     return c.html(`<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Доступ покупателя</title></head>
-<body><main><h1>Доступ покупателя</h1>
+<body data-orders-published="${published?.path === MY_ORDERS_PATH}"><main><h1>Доступ покупателя</h1>
 <p id="customer-access-status" role="status">Откройте постоянную ссылку.</p>
 <noscript><p>Для открытия ссылки включите JavaScript.</p></noscript>
 <p><a href="/">На главную</a></p>

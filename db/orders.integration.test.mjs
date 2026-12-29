@@ -245,6 +245,7 @@ test('orders: snapshot, tenant isolation, verified webhook, concurrent retries, 
         setOrderNotificationTransport(null);
         for (const id of siteIds) {
             await pool.query('DELETE FROM site_memberships WHERE site_id = $1', [id]);
+            await pool.query('DELETE FROM pages WHERE site_id = $1', [id]);
             await pool.query('DELETE FROM domains WHERE site_id = $1', [id]);
             await pool.query('DELETE FROM sites WHERE id = $1', [id]);
         }

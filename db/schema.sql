@@ -44,6 +44,34 @@ END;
 $$;
 
 
+--
+-- Name: ensure_my_orders_page(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.ensure_my_orders_page(target_site uuid) RETURNS uuid
+    LANGUAGE plpgsql
+    AS $_$
+DECLARE page_id uuid;
+BEGIN
+    PERFORM id FROM sites WHERE id = target_site FOR UPDATE;
+    SELECT id INTO page_id FROM pages WHERE site_id = target_site AND system_key = 'my-orders';
+    IF page_id IS NOT NULL THEN
+        RETURN page_id;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pages WHERE site_id = target_site
+        AND (path = '/my-orders' OR (deleted_at IS NULL AND path ~ '^/:[A-Za-z][A-Za-z0-9_]*$')))
+        OR EXISTS (SELECT 1 FROM redirects WHERE site_id = target_site AND from_path = '/my-orders') THEN
+        RETURN NULL;
+    END IF;
+    INSERT INTO pages (site_id, path, title, render_mode, system_key, content)
+    VALUES (target_site, '/my-orders', 'Мои заказы', 'dynamic', 'my-orders',
+        '[{"part":"@kroy/customer-orders","props":{},"view":{"name":"@kroy/customer-orders","props":{}}}]'::jsonb)
+    RETURNING id INTO page_id;
+    RETURN page_id;
+END;
+$_$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -247,11 +275,20 @@ CREATE TABLE public.pages (
     template_mode text DEFAULT 'inherit'::text NOT NULL,
     template_id uuid,
     is_legal_document boolean DEFAULT false NOT NULL,
+    render_mode text DEFAULT 'static'::text NOT NULL,
+    system_key text,
     CONSTRAINT pages_appearance_check CHECK ((jsonb_typeof(appearance) = 'object'::text)),
     CONSTRAINT pages_content_check CHECK ((jsonb_typeof(content) = 'array'::text)),
+    CONSTRAINT pages_customer_orders_part_check CHECK ((jsonb_array_length(jsonb_path_query_array(content, '$[*]?(@."part" == "@kroy/customer-orders")'::jsonpath)) =
+CASE
+    WHEN (system_key = 'my-orders'::text) THEN 1
+    ELSE 0
+END)),
     CONSTRAINT pages_legal_document_type_check CHECK (((NOT is_legal_document) OR (page_type = 'standard'::text))),
     CONSTRAINT pages_page_type_check CHECK ((page_type = ANY (ARRAY['standard'::text, 'list'::text, 'detail'::text]))),
+    CONSTRAINT pages_render_mode_check CHECK ((render_mode = ANY (ARRAY['static'::text, 'dynamic'::text]))),
     CONSTRAINT pages_seo_check CHECK ((jsonb_typeof(seo) = 'object'::text)),
+    CONSTRAINT pages_system_key_check CHECK (((system_key IS NULL) OR ((system_key = 'my-orders'::text) AND (path = '/my-orders'::text) AND (render_mode = 'dynamic'::text) AND (page_type = 'standard'::text) AND (deleted_at IS NULL) AND (NOT is_legal_document)))),
     CONSTRAINT pages_template_mode_check CHECK ((((template_mode = ANY (ARRAY['inherit'::text, 'none'::text])) AND (template_id IS NULL)) OR ((template_mode = 'template'::text) AND (template_id IS NOT NULL)))),
     CONSTRAINT pages_type_fields_check CHECK ((((page_type = 'standard'::text) AND (data_source IS NULL) AND (material_section_id IS NULL) AND (detail_parent_id IS NULL) AND (route_param IS NULL)) OR ((page_type = 'list'::text) AND (data_source = ANY (ARRAY['materials'::text, 'products'::text, 'reviews'::text])) AND (((data_source = 'materials'::text) AND (material_section_id IS NOT NULL)) OR ((data_source = ANY (ARRAY['products'::text, 'reviews'::text])) AND (material_section_id IS NULL))) AND (detail_parent_id IS NULL) AND (route_param IS NULL)) OR ((page_type = 'detail'::text) AND (data_source IS NULL) AND (material_section_id IS NULL) AND (detail_parent_id IS NOT NULL) AND (route_param ~ '^[A-Za-z][A-Za-z0-9_]*$'::text))))
 );
@@ -790,6 +827,13 @@ CREATE INDEX orders_customer_candidates_idx ON public.orders USING btree (site_i
 
 
 --
+-- Name: orders_customer_owned_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX orders_customer_owned_idx ON public.orders USING btree (site_id, user_id, paid_at DESC, id DESC) WHERE ((payment_status = 'paid'::text) AND (user_id IS NOT NULL));
+
+
+--
 -- Name: orders_site_created_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -822,6 +866,13 @@ CREATE UNIQUE INDEX pages_one_active_material_list_per_section ON public.pages U
 --
 
 CREATE UNIQUE INDEX pages_one_detail_template_per_list ON public.pages USING btree (site_id, detail_parent_id) WHERE (page_type = 'detail'::text);
+
+
+--
+-- Name: pages_site_system_key_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX pages_site_system_key_idx ON public.pages USING btree (site_id, system_key) WHERE (system_key IS NOT NULL);
 
 
 --
@@ -1204,4 +1255,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('202612010001'),
     ('202612290001'),
     ('202612290002'),
-    ('202612290003');
+    ('202612290003'),
+    ('202612290004');

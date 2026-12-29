@@ -14,11 +14,12 @@ import { formResponseError } from '../ui/formValidation.mjs';
 async function readPayments(response, form) {
     if (!response.ok) throw new Error(await formResponseError(response, form, 'Не удалось сохранить или загрузить платёжные настройки. Проверьте поля и повторите попытку.'));
     const result = await response.json().catch(() => ({}));
-    return result.providers;
+    return result;
 }
 
 export default function SitePaymentsPage() {
     const [providers, setProviders] = useState([]);
+    const [myOrders, setMyOrders] = useState(null);
     const [selected, setSelected] = useState('');
     const [draft, setDraft] = useState({});
     const [status, setStatus] = useState('loading');
@@ -36,8 +37,9 @@ export default function SitePaymentsPage() {
         const controller = new AbortController();
         fetch('/api/site/payments', { signal: controller.signal })
             .then(readPayments)
-            .then((result) => {
+            .then(({ providers: result, myOrders }) => {
                 setProviders(result);
+                setMyOrders(myOrders);
                 setSelected(result[0]?.provider ?? '');
                 setDraft(result[0]?.settings ?? {});
                 setStatus('success');
@@ -64,14 +66,14 @@ export default function SitePaymentsPage() {
     }
 
     async function performAction(kind, form) {
-        if (!provider || action || kind === 'save' && !dirty || kind === 'activate' && dirty) return;
+        if (!provider || action || kind === 'save' && !dirty && myOrders?.status !== 'conflict' || kind === 'activate' && dirty) return;
         form ||= document.getElementById('payments-form');
         const deletingSecret = kind === 'delete-secret';
         setAction(kind);
         setError('');
         if (kind === 'save') setSaveStatus('saving');
         try {
-            const result = await readPayments(await apiRequest(`/api/site/payments/${encodeURIComponent(provider.provider)}${kind === 'save' ? '' : deletingSecret ? '/secret-key' : '/activation'}`, {
+            const { providers: result, myOrders } = await readPayments(await apiRequest(`/api/site/payments/${encodeURIComponent(provider.provider)}${kind === 'save' ? '' : deletingSecret ? '/secret-key' : '/activation'}`, {
                 method: deletingSecret ? 'DELETE' : 'PATCH',
                 ...(deletingSecret ? {} : {
                     headers: { 'Content-Type': 'application/json' },
@@ -79,6 +81,7 @@ export default function SitePaymentsPage() {
                 }),
             }), form);
             setProviders(result);
+            setMyOrders(myOrders);
             if (kind === 'save' || !dirty) setDraft(result.find((item) => item.provider === selected).settings);
             else if (deletingSecret) setDraft(({ secretKey, ...settings }) => settings);
             if (deletingSecret) setSaveStatus('idle');
@@ -133,6 +136,16 @@ export default function SitePaymentsPage() {
                 </div>
                 {dirty && <p className={styles.hint}>Сохраните настройки перед активацией.</p>}
             </>}
+            {myOrders && myOrders.status !== 'not_configured' && <section>
+                <h2>Мои заказы</h2>
+                <p>Адрес: <code>{myOrders.path}</code></p>
+                {myOrders.status === 'conflict' ? <>
+                    <FormError>Адрес уже занят страницей или перенаправлением. Освободите его перед созданием системной страницы.</FormError>
+                    <Button disabled={Boolean(action) || dirty} onClick={() => { void performAction('save').catch(() => {}); }}>Повторить создание</Button>
+                </>
+                    : <p>{myOrders.status === 'published' ? 'Опубликована. ' : 'Не опубликована. '}
+                        <a href={`/admin/pages/${myOrders.pageId}`}>Редактировать страницу</a></p>}
+            </section>}
             {error && <FormError>{error}</FormError>}
             <OrderNotificationSettings state={notifications} disabled={saveStatus === 'saving'} />
         </AdminPanel>

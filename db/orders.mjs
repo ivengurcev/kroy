@@ -48,6 +48,17 @@ export async function listOrders(siteId, status, offset = 0, orderNumber = null)
     return { orders: rows.slice(0, 50), hasMore: rows.length > 50 };
 }
 
+export async function listCustomerOrders(siteId, userId, offset) {
+    const { rows } = await pool.query(`SELECT o.order_number AS "orderNumber", o.items_total AS total, o.currency,
+        o.fulfillment_status AS "fulfillmentStatus", o.is_test AS "isTest",
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('name', i.name, 'unitPrice', i.unit_price::text,
+            'quantity', i.quantity) ORDER BY i.sort_order, i.id)
+            FROM order_items i WHERE i.order_id = o.id), '[]'::jsonb) AS items
+        FROM orders o WHERE o.site_id = $1 AND o.user_id = $2 AND o.payment_status = 'paid'
+        ORDER BY o.paid_at DESC, o.id DESC LIMIT 51 OFFSET $3`, [siteId, userId, offset]);
+    return { orders: rows.slice(0, 50), hasMore: rows.length > 50 };
+}
+
 export async function getOrder(siteId, orderId) {
     const { rows: [order] } = await pool.query(`SELECT ${ORDER_COLUMNS} FROM orders WHERE site_id = $1 AND id = $2`, [siteId, orderId]);
     if (!order) return null;

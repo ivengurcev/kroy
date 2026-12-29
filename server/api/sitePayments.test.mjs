@@ -18,6 +18,7 @@ function database(t, stored = []) {
         if (sql.includes('FROM sites s')) return { rows: [{ id: 'current-site' }] };
         assert.match(sql, /WHERE site_id = \$1/);
         assert.equal(values[0], 'current-site');
+        if (sql.includes('FROM pages')) return { rows: [] };
         return { rows: structuredClone(settings) };
     });
     t.mock.method(pool, 'connect', async () => ({ async query(sql, values) {

@@ -66,6 +66,7 @@ export default function PreviewPage() {
                 <p>Шаблоны детальных страниц пока не поддерживаются в предпросмотре.</p>
             </main>
             : status === 'success' && <SiteApp
+            preview
             pages={snapshot.pages}
             path={path}
             parts={parts}

@@ -5,7 +5,7 @@ import { normalizeCheckoutEmail, normalizeCheckoutPhone, paymentAvailable, start
 import PaymentError from '../payments/paymentError.mjs';
 import { apiLog } from '../apiDiagnostics.mjs';
 import { getProductForPayment, isPayableProduct } from '../../db/catalog.mjs';
-import { getCheckoutSessionUser } from '../auth.mjs';
+import { getSiteSessionUser } from '../auth.mjs';
 import { readAuthBody } from './authRequests.mjs';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -28,7 +28,7 @@ export async function getCheckout(c) {
         const site = await getCurrentSite(c);
         const product = site && await getProductForPayment(site.id, productId);
         if (!isPayableProduct(product)) return c.json({ error: 'Позиция недоступна для оплаты.' }, 404, NO_STORE);
-        const user = await getCheckoutSessionUser(c.get('authUser'), site);
+        const user = await getSiteSessionUser(c.get('authUser'), site);
         return c.json({
             name: product.name, price: product.price, currency: 'RUB',
             email: normalizeCheckoutEmail(user?.email) ?? '', phone: normalizeCheckoutPhone(user?.phone) ?? '',
@@ -48,7 +48,7 @@ export async function postPaymentStart(c) {
     try {
         const site = await getCurrentSite(c);
         if (!site) return c.json({ error: 'Сайт не найден.' }, 404, NO_STORE);
-        const user = await getCheckoutSessionUser(c.get('authUser'), site);
+        const user = await getSiteSessionUser(c.get('authUser'), site);
         const customerEmail = normalizeCheckoutEmail(body.email ?? user?.email);
         const customerPhone = normalizeCheckoutPhone(body.phone ?? user?.phone);
         if (!customerEmail || !customerPhone) {

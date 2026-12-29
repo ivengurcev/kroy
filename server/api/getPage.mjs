@@ -29,7 +29,7 @@ export default async function getPage(c) {
               AND p.deleted_at IS NOT NULL
              WHERE d.hostname = $1
              ORDER BY p.deleted_at DESC, p.id`
-          : `SELECT d.site_id, p.id, p.path, p.title, p.seo, p.appearance, p.deleted_at, p.page_type AS type, p.is_legal_document AS "isLegalDocument",
+           : `SELECT d.site_id, p.id, p.path, p.title, p.seo, p.appearance, p.deleted_at, p.page_type AS type, p.is_legal_document AS "isLegalDocument", p.system_key AS "systemKey",
                      p.data_source AS "dataSource", p.material_section_id AS "materialSectionId",
                     p.detail_parent_id AS "detailParentId", p.route_param AS "routeParam",
                     detail.id AS "detailTemplateId", detail.path AS "detailTemplatePath",
@@ -92,6 +92,7 @@ export default async function getPage(c) {
     const { rows } = await pool.query(
        `SELECT p.id, p.site_id, p.path, p.title, p.content, p.seo, p.appearance,
               p.is_legal_document AS "isLegalDocument", p.xmin::text AS "legalVersion",
+              p.system_key AS "systemKey", p.render_mode AS "renderMode",
               p.page_type AS type, p.data_source AS "dataSource", p.material_section_id AS "materialSectionId",
               p.detail_parent_id AS "detailParentId", p.route_param AS "routeParam",
               p.template_mode AS "templateMode", p.template_id AS "templateId",

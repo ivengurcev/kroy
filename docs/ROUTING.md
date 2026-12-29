@@ -141,7 +141,9 @@ JSON, сервер сохраняет его в единственном бло�
 | `POST /api/reviews` | Отправка отзыва в pending; JSON или multipart с фото |
 | `GET /api/payments/status` | Готовность оплаты без раскрытия настроек |
 | `GET /api/customer-orders/access#token=…` | Страница входа покупателя без личных данных; фрагмент удаляется до отправки токена |
-| `POST /auth/callback/customer` | Credentials provider Auth.js, проверяет CSRF, точный origin и действующую ссылку; открывает ограниченную сессию на исходном hostname |
+| `POST /auth/callback/customer` | Credentials provider Auth.js, проверяет CSRF, точный origin и ссылку; после входа направляет на `/my-orders`, если маршрут опубликован на исходном hostname |
+| `GET /my-orders` | Статическая оболочка только из активного релиза; без зарезервированной публикации действуют обычные правила маршрутов |
+| `GET /api/customer-orders?offset=0` | Список оплаченных заказов текущего пользователя и сайта; `401` без действующей сессии, `Cache-Control: no-store` |
 | `GET /api/payments/checkout?productId=…` | Снимок для формы одной позиции и предзаполнение контактов из проверенной парольной или ограниченной сессии текущего сайта |
 | `POST /api/payments/start` | Старт оплаты по `{ productId, email, phone }`. Адрес и телефон обязательны без подходящих значений из сессии |
 | `POST /api/payments/prodamus/webhook` | Подтверждение платежа с проверкой Sign |

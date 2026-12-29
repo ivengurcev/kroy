@@ -12,6 +12,7 @@ import PartControls from './PartControls.jsx';
 import PartPicker from './PartPicker.jsx';
 import AdminPanel from '../ui/AdminPanel.jsx';
 import { firstDocumentBlock } from '../../shared/legalDocuments.mjs';
+import { CUSTOMER_ORDERS_PART } from '../../shared/systemPages.mjs';
 
 function StickyPartHeader({ children }) {
     const sentinelRef = useRef(null);
@@ -208,6 +209,7 @@ export default function EditorWorkspace({
         metadata,
     );
     const context = {
+        preview: true,
         siteName,
         params: record && page.routeParam ? { [page.routeParam]: record.slug } : {},
         pageMenu: {
@@ -226,7 +228,7 @@ export default function EditorWorkspace({
             </div>
         );
         const own = kind === 'own';
-        const protectedDocument = own && isLegalDocument && item === firstDocumentBlock(content);
+        const protectedBlock = own && (item.part === CUSTOMER_ORDERS_PART || isLegalDocument && item === firstDocumentBlock(content));
         const isFooter = kind === 'footer';
         const notice = isFooter ? 'Общий элемент сайта. Изменения затронут все страницы сайта'
             : own ? undefined : `Общий элемент шаблона. Изменения затронут все страницы, использующие шаблон „${templateName}“`;
@@ -286,7 +288,7 @@ export default function EditorWorkspace({
                                 onEdit={canEdit ? editPart : undefined}
                                 onClose={closePartEditor}
                                 onMove={own ? onMovePart : undefined}
-                                onRemove={own && !protectedDocument ? removePart : undefined}
+                                onRemove={own && !protectedBlock ? removePart : undefined}
                                 notice={notice}
                             />
                         </StickyPartHeader>

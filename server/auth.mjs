@@ -9,6 +9,9 @@ import { authenticateCustomerLink, findCustomerSession } from '../db/customerLin
 import { CUSTOMER_ACCESS_PATH, CUSTOMER_CALLBACK_PATH, customerAccessLink } from './authLink.mjs';
 import { createAuthRateLimiter } from './api/authRequests.mjs';
 import clientIp from './api/clientIp.mjs';
+import getCurrentSite from './api/siteContext.mjs';
+import { MY_ORDERS_KEY, MY_ORDERS_PATH } from '../shared/systemPages.mjs';
+import { getPublishedDynamicPage } from './api/sitePublicationState.mjs';
 
 const log = logger.child({ module: 'auth' });
 const FULL_ACCESS = 'full';
@@ -57,7 +60,7 @@ export async function getFullSessionUser(authUser) {
     return findSessionUser(identity, token.sessionVersion);
 }
 
-export async function getCheckoutSessionUser(authUser, site) {
+export async function getSiteSessionUser(authUser, site) {
     const token = authUser?.token;
     if (token?.accessLevel === CUSTOMER_ACCESS) {
         return token.siteId === site.id ? findCustomerSession(token, site.hostname) : null;
@@ -131,6 +134,18 @@ export default function auth({ c, AUTH_URL, CredentialsProvider }) {
             }),
         ],
         callbacks: {
+            ...(c?.req.path === CUSTOMER_CALLBACK_PATH && {
+                async redirect({ baseUrl }) {
+                    try {
+                        const site = await getCurrentSite(c);
+                        const published = site && await getPublishedDynamicPage(site, MY_ORDERS_KEY);
+                        if (published?.path === MY_ORDERS_PATH) return new URL(MY_ORDERS_PATH, customerAccessLink(site.hostname)).href;
+                    } catch {
+                        log.error('Could not resolve published customer orders page');
+                    }
+                    return new URL(CUSTOMER_ACCESS_PATH, baseUrl).href;
+                },
+            }),
             async jwt({ token, user }) {
                 if (user) {
                     token.id = user.id;

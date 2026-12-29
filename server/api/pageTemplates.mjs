@@ -261,7 +261,7 @@ export function putPageLayout(c, pageId, body) {
     return write(c, async (client, site) => {
         const { rows: [page] } = await client.query(
             `SELECT id, site_id, path, title, content, seo, appearance, page_type, data_source,
-                    is_legal_document AS "isLegalDocument", xmin::text AS "legalVersion",
+                    is_legal_document AS "isLegalDocument", system_key AS "systemKey", xmin::text AS "legalVersion",
                     template_mode AS "templateMode", template_id AS "templateId"
              FROM pages WHERE site_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE`, [site.id, pageId],
         );
@@ -271,7 +271,7 @@ export function putPageLayout(c, pageId, body) {
         const hasTemplate = Object.hasOwn(body, 'templateChanges');
         const hasFooter = Object.hasOwn(body, 'footerChanges');
         const hasLegalFlag = Object.hasOwn(body, 'isLegalDocument');
-        if (hasLegalFlag && (typeof body.isLegalDocument !== 'boolean' || page.page_type !== 'standard')) {
+        if (hasLegalFlag && (typeof body.isLegalDocument !== 'boolean' || page.page_type !== 'standard' || page.systemKey)) {
             reject(400, 'Признак правового документа доступен только обычным страницам');
         }
         const nextLegal = hasLegalFlag ? body.isLegalDocument : page.isLegalDocument;
@@ -318,7 +318,7 @@ export function putPageLayout(c, pageId, body) {
         const footer = hasFooter ? await saveFooter(client, site, body.footerChanges) : undefined;
         if (hasContent || hasLegalFlag) {
             const content = repairDocumentBlocks(hasContent ? body.content : page.content);
-            const details = validateDocumentContent(content, partCatalog, widgetCatalog, { isLegalDocument: nextLegal });
+            const details = validateDocumentContent(content, partCatalog, widgetCatalog, { isLegalDocument: nextLegal, systemKey: page.systemKey });
             if (details.length) reject(400, 'Проверьте содержимое страницы', { details });
             await validateBlockReferences(client, site.id, content, page);
             await client.query('UPDATE pages SET content = $3::jsonb, is_legal_document = $4 WHERE site_id = $1 AND id = $2',
