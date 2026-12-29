@@ -1,8 +1,8 @@
 # Развёртывание Kroy на VPS
 
-Ansible-шаблоны запускают один отдельный экземпляр установленного системного
-Nginx от пользователя приложения. Системный Nginx остаётся владельцем HTTPS и
-проксирует `oysite.ru` и `*.oysite.ru` на `127.0.0.1:8080`.
+Ansible запускает отдельный Kroy Nginx от пользователя приложения. Системный
+Nginx принимает публичные подключения, а Kroy Nginx обслуживает сайты.
+SNI-маршрутизация включается отдельным этапом [миграции](#миграция-на-sni-маршрутизацию).
 
 Хост задаётся переменной `KROY_REMOTE_HOST`; файл `inventory` — исполняемый
 скрипт, который читает её для Ansible. Без переменной inventory завершается
@@ -16,8 +16,8 @@ Bootstrap идемпотентно создаёт системную групп�
 переданные им файлы наследуют группу `kroy` и доступны сборщику `kroy`.
 Существующий пользователь и каталоги не пересоздаются и не удаляются.
 
-Bootstrap устанавливает системные зависимости: Nginx, PostgreSQL, `rsync`,
-`acl` и `python3-psycopg2`. Поддерживается Ubuntu 24.04 x86_64. Bootstrap и
+Bootstrap устанавливает системные зависимости: Nginx с `libnginx-mod-stream`,
+PostgreSQL, `rsync`, `acl` и `python3-psycopg2`. Поддерживается Ubuntu 24.04 x86_64. Bootstrap и
 deploy читают точную версию Bun из `packageManager` в корневом `package.json`.
 Если `/usr/local/bin/bun` отсутствует или версия отличается, Ansible скачивает
 Linux x64 baseline из официального релиза Bun, сверяет архив с опубликованным
@@ -107,6 +107,10 @@ ansible-playbook -i infra/ansible/inventory infra/ansible/kroy-deploy.yml -K \
 deploy после генерации конфигурации. При последующих deploy изменение его unit
 вызывает перезапуск, а изменение контрольной суммы конфигурации — reload.
 Системный Nginx перечитывает изменённую конфигурацию после `nginx -t`.
+После включения SNI-маршрутизации обычный deploy и `kroy-https.yml` сохраняют
+новую конфигурацию системного прокси. Повторный запуск `kroy-domain-edge.yml`
+применяет изменения её шаблонов; при неизменных файлах и активных слушателях
+перезагрузки нет.
 
 ## Переключение oysite.ru с заглушки на опубликованный сайт
 
@@ -150,8 +154,104 @@ deploy после генерации конфигурации. При после
    Сертификат, продление и DNS для переключения менять не нужно.
 4. Проверьте `https://oysite.ru/` и действующий поддомен `*.oysite.ru`. Если
    требуется откат, восстановите оба сохранённых конфига, выполните
-   `sudo nginx -t` и `sudo systemctl reload nginx`. Файлы прежней заглушки
-   в `/var/www/oysite` остаются на месте для отката.
+    `sudo nginx -t` и `sudo systemctl reload nginx`. Файлы прежней заглушки
+    в `/var/www/oysite` остаются на месте для отката.
+
+## Миграция на SNI-маршрутизацию
+
+| Публичный вход | Назначение |
+|---|---|
+| TCP `:443`, SNI `oysite.ru` и `*.oysite.ru` | Системный TLS `127.0.0.1:8443` → Kroy HTTP `127.0.0.1:8080` |
+| TCP `:443`, другой или отсутствующий SNI | Kroy TLS `127.0.0.1:8444`, без завершения TLS на внешнем прокси |
+| HTTP `:80`, `/.well-known/acme-challenge/<token>` для доменов Kroy | Системный Nginx, webroot `/var/www/kroy-acme` |
+| HTTP `:80`, прочие запросы к `oysite.ru` и `*.oysite.ru` | Перенаправление на HTTPS |
+| HTTP `:80`, прочие запросы к собственным доменам | Kroy HTTP `127.0.0.1:8080`; неизвестный сайт возвращает 404 |
+
+На обоих внутренних TLS-слушателях PROXY protocol принимается от системного
+Nginx через loopback. Системный HTTP-прокси передаёт адрес клиента и схему по
+доверенному соединению `127.0.0.1:8080`, удаляя клиентские `Forwarded`,
+`X-Forwarded-For`, `X-Forwarded-Host` и заменяя `X-Real-IP` и
+`X-Forwarded-Proto`. Внутренние порты не публикуются; `127.0.0.1` —
+доверенная граница между процессами на VPS. Не добавляйте другие источники
+PROXY protocol или доверенных HTTP-заголовков.
+
+Сертификат Oysite остаётся в `/etc/letsencrypt/live/oysite.ru`, Certbot
+сохраняет DNS-01, timer и deploy-hook. Wildcard-сертификат покрывает один уровень
+поддоменов. На этапе 1 дефолтный слушатель Kroy TLS отклоняет рукопожатия:
+записи доменов и опубликованные релизы сами по себе не подключают HTTPS.
+HTTP-01 доступен без работающего Kroy; playbook не запрашивает сертификаты.
+При недоступности Kroy Nginx `https://oysite.ru` отдаёт статическую страницу
+`503` с `Retry-After`, а HTTP продолжает перенаправлять на HTTPS.
+
+### Применение
+
+1. Проверьте процедуру на staging. На VPS должны работать оба экземпляра Nginx,
+   существующий прокси `oysite-kroy.conf` и действующий сертификат Oysite.
+   Выполните обычный deploy текущей версии Kroy: в основном конфиге Kroy
+   должен появиться include для `/etc/nginx/kroy-domain-edge/kroy-tls.d/*.conf`.
+   Не запускайте одновременно публикацию, deploy, обновление Nginx или
+   продление сертификатов.
+2. Сохраните `/etc/nginx/nginx.conf` и `/etc/nginx/conf.d/oysite-kroy.conf`
+   вне подключаемых каталогов. Проверьте `sudo nginx -T` и
+   `sudo ss -ltnp '( sport = :80 or sport = :443 or sport = :8080 or sport = :8443 or sport = :8444 )'`.
+   Миграция рассчитана на Ubuntu Nginx с IPv4 и IPv6 и владельцем публичного
+   `:443` — прокси Oysite. При стороннем слушателе на этих TLS-портах или уже
+   существующем блоке `stream` сначала согласуйте отдельную схему для него.
+   Playbook останавливается при конфликте, не переносит сторонние HTTPS-vhost.
+   На `:80` существующие именные и regex-vhost сохраняют приоритет; запрос к
+   незанятому DNS-имени передаётся Kroy. Прежний HTTP default-vhost остаётся для
+   остальных запросов, например по IP.
+3. Примените playbook с теми же `kroy_root` и `kroy_user`, что и при bootstrap:
+
+   ```bash
+   ansible-playbook -i infra/ansible/inventory infra/ansible/kroy-domain-edge.yml -K
+   ```
+
+   Playbook устанавливает и включает `libnginx-mod-stream`, оставляет резервную
+   копию прежнего прокси в `/var/lib/kroy-domain-edge/`, проверяет конфигурации
+   обоих экземпляров (`nginx -T`, Kroy — от имени `kroy_user`) перед reload и
+   проверяет слушатели после него. При ошибке восстанавливает предыдущие файлы
+   и перечитывает их в затронутых экземплярах.
+4. На staging проверьте HTTPS для корня и рабочего поддомена Oysite, поведение
+   стороннего HTTP-vhost и HTTP своего тестового домена. Положите тестовый
+   файл в `/var/www/kroy-acme/.well-known/acme-challenge/`, проверьте его по HTTP
+   для Oysite и тестового домена и удалите после проверки. При остановленном
+   `kroy-nginx` проверьте тот же URL и `503` на `https://oysite.ru`, затем
+   запустите службу. HTTPS без настроенного сертификата собственного домена
+   должен завершаться отказом TLS.
+
+### Откат
+
+```bash
+ansible-playbook -i infra/ansible/inventory infra/ansible/kroy-domain-edge.yml -K \
+  -e kroy_domain_edge_rollback=true
+```
+
+Откат удаляет управляемые подключения и восстанавливает сохранённый
+`oysite-kroy.conf` с прямым TLS на `:443`. Модуль stream, содержимое webroot
+и настройки Certbot остаются на месте. Если playbook был прерван и не может
+сделать откат, восстановите сохранённый `oysite-kroy.conf` и удалите два блока
+`KROY DOMAIN EDGE` из `/etc/nginx/nginx.conf` (или восстановите его копию, если
+после миграции файл не менялся). Уберите
+`/etc/nginx/kroy-domain-edge/stream.conf` и
+`/etc/nginx/kroy-domain-edge/kroy-tls.d/default.conf` из рабочих путей.
+Проверьте обе конфигурации и выполните `systemctl reload nginx` и
+`systemctl reload kroy-nginx` (если он запущен).
+
+### Локальные конфигурационные тесты
+
+Нужны Bun, Python 3 с Jinja2, OpenSSL и Nginx с совместимым модулем
+`libnginx-mod-stream`. Запуск из корня проекта:
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s infra/ansible/tests -v
+```
+
+Если модуль распакован отдельно, задайте `NGINX_STREAM_MODULE` — полный путь
+к `ngx_stream_module.so`. Тесты используют временные файлы, тестовые
+сертификаты и высокие локальные порты.
+
+## Данные и deploy
 
 Bootstrap создаёт роль PostgreSQL `kroy` с `LOGIN`, базу `kroy` и файл
 `/srv/kroy/.env` с правами `0600`. Пароль базы и `AUTH_SECRET` генерируются

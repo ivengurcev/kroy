@@ -1,0 +1,88 @@
+---
+- name: Migrate the system Nginx to the Kroy domain edge
+  hosts: kroy
+  become: true
+  gather_facts: false
+  vars:
+    kroy_root: /srv/kroy
+    kroy_user: kroy
+    kroy_domain_edge_rollback: false
+  tasks:
+    - name: Install the Nginx stream module
+      ansible.builtin.apt:
+        name: libnginx-mod-stream
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+        policy_rc_d: 101
+      when: not kroy_domain_edge_rollback | bool
+
+    - name: Enable the packaged stream module
+      ansible.builtin.file:
+        src: /usr/share/nginx/modules-available/mod-stream.conf
+        dest: /etc/nginx/modules-enabled/50-mod-stream.conf
+        state: link
+      when: not kroy_domain_edge_rollback | bool
+
+    - name: Create domain edge and webroot directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      loop:
+        - /etc/nginx/kroy-domain-edge
+        - /etc/nginx/kroy-domain-edge/kroy-tls.d
+        - /var/www/kroy-acme
+        - /var/www/kroy-acme/.well-known
+        - /var/www/kroy-acme/.well-known/acme-challenge
+        - /var/www/kroy-maintenance
+      when: not kroy_domain_edge_rollback | bool
+
+    - name: Install the standalone maintenance page
+      ansible.builtin.copy:
+        src: domain-edge-maintenance.html
+        dest: /var/www/kroy-maintenance/_kroy_maintenance.html
+        owner: root
+        group: root
+        mode: '0644'
+      when: not kroy_domain_edge_rollback | bool
+
+    - name: Stage and activate the domain edge
+      when: not ansible_check_mode
+      block:
+        - name: Create a private staging directory
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: kroy-domain-edge-
+          register: kroy_edge_stage
+          changed_when: false
+
+        - name: Render configuration outside Nginx's include paths
+          ansible.builtin.template:
+            src: "domain-edge-{{ item }}.conf.j2"
+            dest: "{{ kroy_edge_stage.path }}/{{ item }}.conf"
+            mode: '0600'
+          loop: [stream, platform, custom-http, acme, proxy, kroy-tls]
+          changed_when: false
+          when: not kroy_domain_edge_rollback | bool
+
+        - name: Validate listeners and apply or restore the Nginx configurations
+          ansible.builtin.script:
+            cmd: >-
+              files/apply-domain-edge.py
+              {{ kroy_edge_stage.path | quote }}
+              {{ (kroy_root ~ '/dist/kroy/nginx/nginx.conf') | quote }}
+              {{ kroy_user | quote }}
+              {{ 'rollback' if kroy_domain_edge_rollback | bool else 'apply' }}
+            executable: /usr/bin/python3
+          register: kroy_edge_result
+          changed_when: "'Domain edge configuration changed' in kroy_edge_result.stdout"
+      always:
+        - name: Remove the private staging directory
+          ansible.builtin.file:
+            path: "{{ kroy_edge_stage.path }}"
+            state: absent
+          changed_when: false
+          when: kroy_edge_stage.path is defined

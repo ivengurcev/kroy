@@ -1,0 +1,16 @@
+stream {
+    map $ssl_preread_server_name $kroy_tls_backend {
+        hostnames;
+        .oysite.ru 127.0.0.1:8443;
+        default   127.0.0.1:8444;
+    }
+
+    server {
+        listen 443;
+        listen [::]:443;
+        ssl_preread on;
+        proxy_protocol on;
+        proxy_connect_timeout 3s;
+        proxy_pass $kroy_tls_backend;
+    }
+}

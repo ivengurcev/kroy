@@ -76,6 +76,11 @@
         mode: '0644'
       register: kroy_nginx_unit
 
+    - name: Check whether the domain edge owns the system proxy
+      ansible.builtin.stat:
+        path: /etc/nginx/kroy-domain-edge/stream.conf
+      register: kroy_domain_edge
+
     - name: Check whether the legacy placeholder is still installed
       ansible.builtin.stat:
         path: /etc/nginx/conf.d/oysite-placeholder.conf
@@ -85,7 +90,9 @@
       ansible.builtin.file:
         path: /etc/nginx/conf.d/oysite-placeholder.conf
         state: absent
-      when: kroy_remove_legacy_placeholder | default(true) | bool
+      when:
+        - not kroy_domain_edge.stat.exists
+        - kroy_remove_legacy_placeholder | default(true) | bool
       notify: Reload system Nginx
 
     - name: Install system Nginx reverse proxy for Oysite domains
@@ -95,7 +102,9 @@
         owner: root
         group: root
         mode: '0644'
-      when: (kroy_remove_legacy_placeholder | default(true) | bool) or not kroy_legacy_placeholder.stat.exists
+      when:
+        - not kroy_domain_edge.stat.exists
+        - (kroy_remove_legacy_placeholder | default(true) | bool) or not kroy_legacy_placeholder.stat.exists
       vars:
         proxy_domains: "{{ kroy_domains }}"
         tls_enabled: "{{ kroy_tls_enabled }}"

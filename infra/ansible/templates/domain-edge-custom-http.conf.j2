@@ -1,0 +1,12 @@
+# Included last, so existing named and regex vhosts keep precedence.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name "~^(?i:[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z][a-z0-9-]*)$";
+
+    include /etc/nginx/kroy-domain-edge/acme.conf;
+    location / {
+        set $kroy_client_ip $realip_remote_addr;
+        include /etc/nginx/kroy-domain-edge/proxy.conf;
+    }
+}

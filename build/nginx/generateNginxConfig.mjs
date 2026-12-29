@@ -148,6 +148,7 @@ function renderMainConfig(outputDir, options = {}) {
         '    }',
         `    server { listen ${listen} default_server; server_name _; return 404; }`,
         `    include ${runtime('sites/*.conf')};`,
+        ...(development ? [] : ['    include /etc/nginx/kroy-domain-edge/kroy-tls.d/*.conf;']),
         '}',
         '',
     ].join('\n');

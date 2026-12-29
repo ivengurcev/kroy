@@ -16,6 +16,7 @@
       ansible.builtin.apt:
         name:
           - nginx
+          - libnginx-mod-stream
           - postgresql
           - rsync
           - acl
